@@ -59,17 +59,30 @@ async function watch(iface, instance, handlers, log, opts) {
         res.proxy = p;
         res.shutdown = () => Promise.resolve().then(() => p.shutdown && p.shutdown()).catch(() => {});
         const fields = Object.keys(handlers || {});
-        const fetchAll = () => fields.forEach((f) => {
-            if (cfg.fields && cfg.fields[f] && cfg.fields[f].getter) {
-                p.getValue(f, 3000).then((v) => handlers[f](v)).catch(() => {});
-            }
+        // BMW notifications take precedence. Only fill gaps on a selected
+        // fast field, never queue reads or let a late response rewind it.
+        const seq=Object.create(null), pending=Object.create(null), last=Object.create(null);
+        const read = f => {
+            if(pending[f] || !cfg.fields || !cfg.fields[f] || !cfg.fields[f].getter)return;
+            const version=seq[f],start=Date.now();
+            pending[f]=true;
+            Promise.resolve().then(()=>p.getValue(f,3000)).then(v=>{
+                if(res.available && seq[f]===version && (f!==fast || Date.now()-start<=350))handlers[f](v);
+            }).catch(()=>{}).then(()=>{pending[f]=false;});
+        };
+        const fast=opts && opts.fastField;
+        const fetchAll = () => fields.forEach(f=>{
+            if(f!==fast || !opts.fastEnabled())read(f);
         });
+        if(fast && opts.fastMs)setInterval(()=>{
+            if(res.available && opts.fastEnabled() && (!last[fast] || Date.now()-last[fast]>=opts.fastMs))read(fast);
+        },opts.fastMs);
         await nativeTick(() => {
-            try { return p.subscribeToAvailability((a) => { res.available = !!a; if (a) setImmediate(fetchAll); }); } catch (e) { return null; /* older binding */ }
+            try { return p.subscribeToAvailability((a) => { res.available = !!a; if (a) setImmediate(fetchAll); else fields.forEach(f=>{seq[f]=(seq[f]||0)+1;}); }); } catch (e) { return null; /* older binding */ }
         });
         for (const f of fields) {
             try {
-                await nativeTick(() => p.subscribe({ name: f, onReceive: (v) => { try { handlers[f](v); } catch (e) { if (log) log.warn(iface + '.' + f + ': ' + e); } } }));
+                await nativeTick(() => p.subscribe({ name: f, onReceive: (v) => { seq[f]=(seq[f]||0)+1;last[f]=Date.now();try { handlers[f](v); } catch (e) { if (log) log.warn(iface + '.' + f + ': ' + e); } } }));
             } catch (e) {
                 if (log) log.warn('subscribe ' + iface + '.' + f + ': ' + e);
             }

@@ -30,13 +30,25 @@ zoom=1.15
 dx,dy=960-980*zoom,-54
 unit=zoom*1920/2250
 def px(x,y):
- return (round(x*unit+dx),round((y-458.4375)*unit+dy))
-def sprite(img,box):
+ return (round(x*unit+dx),round((y-458.4375)*unit+dy)+50)
+def sprite(img,box,offset=0):
  x,y,right,bottom=box
- crop=(int(x*zoom+dx),int(y*zoom+dy),round(right*zoom+dx),round(bottom*zoom+dy))
+ crop=(int(x*zoom+dx),int(y*zoom+dy)+offset,round(right*zoom+dx),round(bottom*zoom+dy)+offset)
  return enc(img.crop(crop))+list(crop[:2])
-r.set('viewBox',f'{-dx/unit} {458.4375-dy/unit} {1920/unit} {640/unit}')
-r.set('height','640')
+r.set('viewBox',f'{-dx/unit} {458.4375-dy/unit} {1920/unit} {660/unit}')
+r.set('height','660')
+# G12: extend the long blades from the upper tick downwards. Move the
+# markings individually so that their letterforms stay undistorted.
+for node in get('Дуги-тахометра'):
+ key=node.get('id','')
+ if key.startswith('Тахометр'):
+  node.set('transform','translate(0 571) scale(1 1.10) translate(0 -571)')
+ else:
+  centre={'8':594,'6':697,'4':822,'2':962,'0':1083}.get(key[0],1082)
+  node.set('transform',f'translate(0 {(centre-571)*.10})')
+# The small gauges sit just above the native clock and temperature.
+for key in ['Паливо-та-зовнішні-індикатори','Температура-оливи-та-стабілізація']:
+ get(key).set('transform',f'translate(0 {50/unit})')
 # The central group in the source was 20 px right of the composition centre.
 get('Центр-·-M8,-передача-і-швидкість').set('transform','translate(-23.4375 0)')
 # Keep a gap after three full-width digits without shifting the speed readout.
@@ -88,8 +100,8 @@ guard=guard.filter(ImageFilter.GaussianBlur(3.2*zoom))
 coverage=ImageChops.subtract(whiteSides.convert('L'),blackSides.convert('L'))
 litSides=Image.composite(litSides,base,guard)
 litSides.putalpha(ImageChops.multiply(coverage,guard))
-out['fuelArc']=sprite(litSides,(200,398,352,560))
-out['oilArc']=sprite(litSides,(1620,394,1770,560))
+out['fuelArc']=sprite(litSides,(200,398,352,560),50)
+out['oilArc']=sprite(litSides,(1620,394,1770,560),50)
 for item in parts:item.set('display','none')
 oil.attrib.update(originalOil)
 parent.remove(high)
@@ -102,7 +114,9 @@ lit=render(svg())
 for side in ['left','right']:hide('rpm-fill-'+side)
 from PIL import ImageChops
 mask=ImageChops.subtract(lit.convert('L'),base.convert('L'))
-out['mask']=sprite(mask,(560,89,1410,542))
+maskBox=(476,48,1456,624)
+assert mask.crop(maskBox).getbbox() and mask.getbbox()[3]<=maskBox[3]
+out['mask']=enc(mask.crop(maskBox))+list(maskBox[:2])
 out['face']=enc(base)+[zoom,dx,dy]
 # Keep each indicator on the same optical centre as the logo.
 for stage in range(8):

@@ -2,7 +2,7 @@
 // M Track OEM+ panel renderer. Node 8 syntax, no DOM, no timers or vehicle I/O.
 // Upload a base image once, then only changed rectangles to cluster-render.
 const zlib = require('zlib');
-const W = 1920, ART_H = 640, H = 720;
+const W = 1920, ART_H = 660, H = 720;
 // This transform is baked into every SVG pass. Only dynamic coordinates
 // need it on the car. The BMW strip below ART_H stays in panel coordinates.
 const Z = 1.15, DX = -167, DY = -54, K = W / 2250 * Z;
@@ -16,20 +16,19 @@ const GLOW = size(89), EDGE = size(11), RAIL = size(171);
 function panelFace(face) {
     const rgba = Buffer.alloc(W * H * 4);
     face.copy(rgba);
-    function cover(left, right, bottom) {
-        for (let y = ART_H; y < bottom; y++) {
-            let a = (y * W + left) * 4 + 3;
-            for (let x = left; x < right; x++, a += 4) rgba[a] = 255;
-        }
+    // Only the outer dials continue below 640. Restore transparency over
+    // the message and drive-mode areas, without clipping their new tips.
+    for(let y=640;y<660;y++){
+        rgba.fill(OPAQUE,4*(y*W+245),4*(y*W+1690));
+        rgba.fill(0,4*(y*W+(y<648?730:716)),4*(y*W+(y<656?1168:1380)));
     }
-    cover(0, 716, 660);        // left arcs
-    cover(716, 730, 648);      // trim up to the left edge of the door icon
-    cover(484, 582, 670);        // bottom of the cropped speed sign, before the belt light
-    cover(1168, 1380, 656);    // above the two-line COMFORT PLUS label
-    cover(1380, W, 660);       // above gear and ambient temperature
+    // Bottom of the cropped sign, stopping before BMW's belt light.
+    for(let y=ART_H;y<670;y++)rgba.fill(OPAQUE,4*(y*W+484),4*(y*W+582));
     return [W, H, rgba];
 }
 const Y = y => (y - 458.4375) * K + DY;
+const rpmY = y => Math.round(Y(571+(y-571)*1.10));
+const bottoms = [rpmY(1084.5),rpmY(1082.35)];
 const finite = Number.isFinite;
 const clamp = n => Math.min(1, Math.max(0, n));
 const levels = [1084.5,1026.5,964,895,824.5,759,698.5,642.5,594.5];
@@ -141,7 +140,7 @@ function sideGauge(dst,art,ratio,oil){
     const stops=oil?oilStops:fuelStops,dir=oil?-1:1;
     const u=clamp(ratio)*4,i=Math.min(3,Math.floor(u)),t=u-i;
     const x0=DX+K*(stops[i][0]*(1-t)+stops[i+1][0]*t);
-    const y0=Y(stops[i][1]*(1-t)+stops[i+1][1]*t);
+    const y0=50+Y(stops[i][1]*(1-t)+stops[i+1][1]*t);
     const slope=oil ? .29 : .225;
     for(let x=left;x<left+w;x++){
         const dx=(x+.5-x0)*dir;
@@ -248,6 +247,7 @@ function bottomRow(track,hud,now,update) {
 const OPAQUE=Buffer.from([0,0,0,255]);
 class Track {
     constructor(){
+        this.glow=GLOW;this.edge=EDGE;
         this.art=load();this.frame=Buffer.from(this.art.face[2]);
         this.rows=[makeRows(this.art.mask,false),makeRows(this.art.mask,true)];
         this.prev={};this.first=true;
@@ -256,9 +256,36 @@ class Track {
         const a=this.art,f=this.frame,first=this.first||force,dirty=[];
         const update=(key,val,l,t,w,h,fn)=>{
             if(!first&&this.prev[key]===val)return;
-            const rect={x:l,y:t,w,h};
+            let rect={x:l,y:t,w,h};
             this.prev[key]=val;
-            restore(f,a.face[2],rect);fn();dirty.push(rect);
+            // For a speed digit, a gauge or a shift pair, upload just the
+            // changed bounds. In particular, do not resend all three digits.
+            const crop=!first && (key==='speed'||key==='shift'||h<=30);
+            if(crop){
+                if(!this.scratch || this.scratch.length<w*h) this.scratch=new Uint32Array(w*h);
+                if(!this.words) this.words=new Uint32Array(f.buffer,f.byteOffset,W*H);
+                for(let j=0;j<h;j++){
+                    const p=(t+j)*W+l;
+                    this.scratch.set(this.words.subarray(p,p+w),j*w);
+                }
+            }
+            restore(f,a.face[2],rect);fn();
+            if(crop){
+                let x0=w,x1=0,y0=h,y1=0;
+                for(let j=0;j<h;j++){
+                    const p=(t+j)*W+l,q=j*w;
+                    let i=0;
+                    while(i<w&&this.scratch[q+i]===this.words[p+i])i++;
+                    if(i===w)continue;
+                    x0=Math.min(x0,i);y0=Math.min(y0,j);y1=j+1;
+                    i=w-1;
+                    while(this.scratch[q+i]===this.words[p+i])i--;
+                    x1=Math.max(x1,i+1);
+                }
+                if(!x1)return;
+                rect={x:l+x0,y:t+y0,w:x1-x0,h:y1-y0};
+            }
+            dirty.push(rect);
         };
         const raw=k=>hud._raw(k),rpm=raw('rpm'),speed=raw('speed'),torque=raw('torque');
         const gear=hud._token('gearnum'),stage=hud._token('stage');
@@ -280,9 +307,11 @@ class Track {
                 stamp(f,mode,left+digit[0]+gap,row(298));
             }else text(f,a,'gear',gear==='-'&&stage!=='-'?stage:gear,W/2,row(270));
         });
-        for(let i=0;i<2;i++){
-            const y=finite(rpm)&&rpm>=35?Math.round(Y(i?tip(rpm)*.984+15.2:tip(rpm))):null;
-            const bottom=Math.round(Y(i?1082.35:1084.5));
+        const pos=finite(rpm)&&rpm>=35?tip(rpm):null;
+        const tips=pos===null?[null,null]:[rpmY(pos),rpmY(pos*.984+15.2)];
+        if(x.tach) x.tach.set(tips,bottoms);
+        else for(let i=0;i<2;i++){
+            const y=tips[i],bottom=bottoms[i];
             const b=this.rows[i];
             const top=Math.max(b.top,Math.min(y===null?bottom:y,this.prev['rpm'+i]||bottom)-GLOW);
             update('rpm'+i,y,b.left,top,b.width,b.bottom-top,()=>blade(f,a,b.rows,y,bottom));

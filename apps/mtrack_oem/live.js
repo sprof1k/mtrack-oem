@@ -1,11 +1,12 @@
 'use strict';
 // Decoding matches MGU App Kit and Bimmer Lab. Only subscribe to display values.
-const { selectionOf, stageOf, gearOf, programOf } = require('./gear');
+const { selectionOf, stageOf, gearOf, programOf, displayProgram } = require('./gear');
 const CDS = 'de.bmw.infotainment.vehicle.CDS';
 const SPEED = 'de.bmw.infotainment.vehicle.Vehicle2';
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
 const BOX = 'de.bmw.infrastructure.VehicleInformation';
 const TANK = 'de.bmw.infotainment.KombiIF';
+const MDRIVE = 'de.bmw.infotainment.misc.MDrive';
 const ENV = 'de.bmw.infrastructure.EnvironmentalInformation';
 const MODES = [null, 'SPORT', 'SPORT+', 'SPORT IND', 'COMFORT', 'COMFORT+', 'COMFORT IND',
     'ECO PRO', 'ECO PRO+', 'ECO PRO IND', 'ADAPTIVE'];
@@ -31,11 +32,16 @@ class Live {
         this.ctx = ctx;
         this.subs = {};
         this.samples = {};
+        this.active=false;
+        this.rpmCount=0;
         const put = (source, key, value) => {
+            if(key==='rpm')this.rpmCount++;
             this.samples[key] = { value, source, time: Date.now() };
         };
         const watch = (source, fields, pollMs) => {
-            ctx.signals.watch(source, '1', fields, ctx.log, pollMs ? {pollMs} : undefined)
+            const fastField=source===CDS?'statusEngineSpeed2':source===SPEED?'statusCarSpeed2':source===FES?'statusFESVehicleDynamicSwitchHMI':null;
+            ctx.signals.watch(source, '1', fields, ctx.log, pollMs ? {pollMs,fastField,
+                fastMs:source===FES?250:50,fastEnabled:()=>this.active} : undefined)
                 .then(s => { this.subs[source] = s; })
                 .catch(e => ctx.log.warn('Unavailable ' + source + ' ' + e));
         };
@@ -66,9 +72,12 @@ class Live {
         watch(ENV, {
             ExteriorTemperature: v => put(ENV, 'outside', scale(v && v.temperatureExterior, 255, .5, -40))
         });
+        watch(MDRIVE, {
+            dataDisplayGearbox:v=>put(MDRIVE,'programme',displayProgram(v && v.displayProgramGearbox))
+        });
         watch(BOX, {
             statusGearboxDrive: v => {
-                const stage = stageOf(v && v.statusActualStageDrive);
+                const stage = v && (v.statusActualStageDrive==='S'||v.statusActualStageDrive==='M')?'D':stageOf(v && v.statusActualStageDrive);
                 const gear = gearOf(v && v.statusActualGearDrive);
                 put(BOX, 'box', { stage, gear, program: programOf(v) });
             },
@@ -102,13 +111,20 @@ class Live {
         if (!b) return '-';
         if (['P','R','N'].indexOf(b.stage) >= 0) return b.stage;
         if (b.gear === -1) return 'R';
-        if (name === 'stage') return b.stage === 'D' || b.gear > 0 ? b.program || 'D' : '-';
+        if (name === 'stage') return b.stage === 'D' || b.gear > 0 ? this._raw('programme') || b.program || 'D' : '-';
         return b.gear >= 1 && b.gear <= 9 ? String(b.gear) : '-';
     }
 
     _shift() {
         const rpm = this.setting('redline') - this.setting('shiftBefore');
         return {rpm, now: false};
+    }
+    freshForSwitch() {
+        const now=Date.now();
+        return ['speed','rpm','driveMode'].every(k=>{
+            const sample=this.samples[k];
+            return sample && now>=sample.time && now-sample.time<=(k==='driveMode'?1000:350);
+        });
     }
     valid() {
         const speed = this._raw('speed'), rpm = this._raw('rpm');

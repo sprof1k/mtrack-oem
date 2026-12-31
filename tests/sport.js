@@ -1,0 +1,101 @@
+'use strict';
+// Simulate only the renderer transport. Keep the app, signal decoder and
+// cluster-render message encoder intact, including the GPU path.
+const assert=require('assert'),path=require('path');
+const stage=path.resolve('dist/mtrack_oem');
+const mod=file=>require(path.join(stage,'source/javascript',file));
+const client=mod('cluster_render_client');
+const {headUnit}=require('../kit/tools/hu-stub');
+const {Track}=mod('mtrack');
+const wait=ms=>new Promise(done=>setTimeout(done,ms));
+let status='',wire,opens=0,closed=0,errors=0;
+class Transport extends client.ClusterRender {
+    _open(){
+        opens++;wire=this;this.connected=true;
+        this.controls=[];this.frames=[];this.visible={};
+        this.sock={destroy:()=>{closed++;},write:b=>{
+            if(b[4]===70){
+                this.frames.push({ref:b.readUInt32LE(5),bytes:b.length});
+                return true;
+            }
+            const m=JSON.parse(b.slice(5).toString());
+            this.controls.push(m);
+            if(m.op==='layer'||m.op==='set'){
+                this.visible[m.ref]=m.visible;
+                setImmediate(()=>this._event({ev:'layer',ref:m.ref,state:m.visible?'shown':'hidden'}));
+            }
+            if(m.op==='drop')delete this.visible[m.ref];
+            return true;
+        }};
+        this._event({ev:'hello',backend:'id7',targets:'panel:1920x720',preload:1});
+    }
+}
+client.ClusterRender=Transport;
+async function until(fn){
+    for(let i=0;i<100;i++){if(fn())return;await wait(20);}
+    throw Error('timed out at '+status);
+}
+async function run(){
+    const hu=headUnit(stage,{live:true,dataDir:path.resolve('data-sport'),image:()=>Promise.resolve(),
+        log:{info:()=>{},debug:()=>{},warn:()=>{},error:e=>{errors++;console.error(e);}}});
+    hu.ui.text=async (k,v)=>{if(k==='STATUS')status=v;};
+    hu.start();
+    const press=k=>hu.ui.comp(k).emit('action',{});
+    const speed=n=>hu.feed('de.bmw.infotainment.vehicle.Vehicle2','statusCarSpeed2',{speedVehicleCentreOfGravity:n*64});
+    const rpm=n=>hu.feed('de.bmw.infotainment.vehicle.CDS','statusEngineSpeed2',{actualValueRPMEngineCrankshaft:n*4});
+    const mode=n=>hu.feed('de.bmw.infotainment.drivingexcitement.FES','statusFESVehicleDynamicSwitchHMI',{actualValueModeDrivingExperience:n});
+    const box=n=>hu.feed('de.bmw.infrastructure.VehicleInformation','statusGearboxDrive',{statusActualStageDrive:n,statusActualGearDrive:'G4'});
+    const prog=n=>hu.feed('de.bmw.infotainment.misc.MDrive','dataDisplayGearbox',{displayProgramGearbox:n});
+    let live;
+    const oldDraw=Track.prototype.draw;
+    Track.prototype.draw=function(h,s,t,f){live=h;return oldDraw.call(this,h,s,t,f);};
+    await until(()=>status==='Off');
+    mode(4);rpm(800);speed(45);press('FOLLOW');
+    await until(()=>/standstill/.test(status));assert.strictEqual(opens,0);
+    speed(0);box('D');prog(0);press('FOLLOW');
+    await until(()=>/BMW - waiting/.test(status));
+    const layer=kind=>wire.controls.find(m=>m.op==='layer'&&m.kind===kind);
+    const image=layer('image'),effect=layer('effect');
+    assert(image.preload && !image.visible && !effect.visible);
+    assert.strictEqual(wire.frames.length,2);
+    assert(wire.controls.some(m=>m.op==='bind'&&m.sampler==='u_mask'));
+    speed(60);rpm(3000);mode('SPORT_DYNAMIC');
+    await until(()=>/active.*GPU/.test(status));
+    assert(wire.visible[image.ref]&&wire.visible[effect.ref]);
+    assert.strictEqual(live._token('stage'),'D');
+    prog('S_MINUS_PROGRAMM');assert.strictEqual(live._token('stage'),'S');
+    box('D');assert.strictEqual(live._token('stage'),'S');
+    prog(2);assert.strictEqual(live._token('stage'),'M');
+    box('P');assert.strictEqual(live._token('stage'),'P');
+    box('D');prog(1);assert.strictEqual(live._token('stage'),'S');
+    prog(0);assert.strictEqual(live._token('stage'),'D');
+    mode('SPORT_EXPERT');
+    await wait(100);
+    assert(/active/.test(status));
+    const start=wire.controls.length,count=wire.frames.length;
+    for(let i=1;i<=12;i++){rpm(3000+i*90);await wait(42);}
+    await wait(55);
+    const tips=wire.controls.slice(start).filter(m=>m.name==='u_tips');
+    assert(tips.length>=8,'lost RPM changes');
+    assert.strictEqual(wire.frames.length,count,'RPM change sent image data');
+    console.log(tips.length+' RPM changes, '+tips.reduce((n,m)=>n+JSON.stringify(m).length+5,0)+' control bytes, zero image uploads.');
+    mode(3);await until(()=>/BMW - waiting/.test(status));
+    assert(!wire.visible[image.ref]&&!wire.visible[effect.ref]);
+    speed(62);rpm(1200);mode(2);await until(()=>/active.*GPU/.test(status));
+    mode(7);await until(()=>/BMW - waiting/.test(status));
+    await wait(380);
+    mode(1);await wait(70);assert(!wire.visible[image.ref],'stale activation');
+    speed(62);rpm(1300);await until(()=>/active.*GPU/.test(status));
+    assert.strictEqual(opens,1);
+    mode(63);await until(()=>/Off.*mode unavailable/.test(status));assert.strictEqual(closed,1);
+    mode(2);await wait(70);assert.strictEqual(opens,1);
+    speed(0);rpm(750);press('START');await until(()=>/active.*GPU/.test(status));
+    const fx=layer('effect');
+    wire._event({ev:'error',op:'bind',ref:fx.ref,reason:'bench rejection'});
+    await until(()=>!wire.layers.has(fx.ref));
+    assert.strictEqual(wire.layers.size,1);
+    press('STOP');await until(()=>closed===2);
+    assert.strictEqual(errors,0);
+    console.log('SPORT, SPORT+, BMW fallback, D/S/M, GPU refusal and stop passed.');
+}
+run().then(()=>process.exit(0),e=>{console.error(e);process.exit(1);});

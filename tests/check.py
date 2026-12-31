@@ -24,5 +24,6 @@ with tempfile.TemporaryDirectory(dir=os.environ.get('TEST_TMP')) as tmp:
         assert not any('cluster_themes' in k or '/layouts/' in k or '/sim.js' in k for k in files)
         assert json.load(f.extractfile('package/package.json'))['name']==app['id']
     (p/'data').mkdir()
-    for name in ['frames','startup']:
+    (p/'data-sport').mkdir()
+    for name in ['frames','signals','startup','sport']:
         subprocess.run([node,'tests/'+name+'.js'],cwd=p,check=True,timeout=30)

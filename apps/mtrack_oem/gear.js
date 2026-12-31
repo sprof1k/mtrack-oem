@@ -12,13 +12,25 @@ const stageOf = (x) => STAGES[x];
  * between cars, so every selector-like field is looked at, enum names or on/off flags (after
  * cauliflowermossgrape's car_vitals, MIT). 'D' when nothing says S or M.
  */
+function displayProgram(raw) {
+    if(raw===0 || raw===1 || raw===2)return ['D','S','M'][raw];
+    if(typeof raw!=='string')return null;
+    const s=raw.trim().toUpperCase();
+    if(/^[012]$/.test(s))return ['D','S','M'][Number(s)];
+    const match=/^([DSM])(?:_MINUS_PROGRAMM|_PROGRAMM?|[1-9])?$/.exec(s);
+    return match ? match[1] : null;
+}
 function programOf(o) {
+    const named=displayProgram(o && o.displayProgramGearbox);
+    if(named)return named;
+    if(o && (o.statusActualStageDrive==='M'||o.statusActualStageDrive==='S'))return o.statusActualStageDrive;
     for (const k of Object.keys(o || {})) {
         if (k === 'statusActualGearDrive' || /StageDrive/.test(k) || !/select|lever|position|program|mode|range|manual|sport|tip/i.test(k)) continue;
         const v = o[k];
         if (v === true || v === 1) { if (/manual|tip/i.test(k)) return 'M'; if (/sport/i.test(k)) return 'S'; continue; }
         const x = String(v).toUpperCase();
         if (/NOT|INACTIVE|INVALID|SIGNAL|UNKNOWN|OFF|NO_/.test(x)) continue;
+        if (typeof v==='string' && /^S(?:_MINUS_PROGRAMM|_PROGRAMM?|[1-9])$/.test(x))return 'S';
         if (/MANU|TIPP|^M$|^M_|_M$|^M\d/.test(x)) return 'M';
         if (/SPORT|^S$|_S$|^DS$/.test(x)) return 'S';
     }
@@ -34,4 +46,4 @@ function selectionOf(x) {
     return undefined;                                               // initialising / invalid
 }
 
-module.exports={selectionOf, gearOf, stageOf, programOf};
+module.exports={selectionOf, gearOf, stageOf, programOf, displayProgram};

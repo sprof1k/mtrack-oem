@@ -2,7 +2,7 @@
   "id": "mtrack_oem",
   "title": "M Track OEM+",
   "description": "Single instrument panel for iDrive 7. Metric units. Requires cluster-render. Experimental build for stationary evaluation.",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "vendor": "custom",
   "loggingId": "MTOP",
   "autostart": false,
@@ -23,6 +23,10 @@
     "de.bmw.infrastructure.VehicleInformation": {
       "statusGearboxDrive": "s",
       "DataPowerTrain2": "s"
+    },
+    "de.bmw.infotainment.misc.MDrive": {
+      "dataDisplayGearbox": "s",
+      "_optional": "Gear programme from VehicleInformation when unavailable"
     },
     "de.bmw.infrastructure.EnvironmentalInformation": {
       "ExteriorTemperature": "s",
@@ -51,6 +55,11 @@
         ],
         [
           "button",
+          "FOLLOW",
+          "Follow SPORT / SPORT+"
+        ],
+        [
+          "button",
           "STOP",
           "Turn off M Track"
         ]
@@ -59,10 +68,18 @@
   ],
   "settings": [
     {
+      "key": "tachometer",
+      "label": "Tachometer (next start)",
+      "type": "choice",
+      "default": "auto",
+      "options": [["auto", "Auto (GPU)"], ["cpu", "Compatibility"]]
+    },
+    {
       "key": "bottomRow",
       "label": "Bottom row",
       "type": "choice",
-      "default": "track",
+      "default": "bmw",
+      "reset": 17,
       "options": [["track", "M Track"], ["bmw", "BMW"]]
     },
     {

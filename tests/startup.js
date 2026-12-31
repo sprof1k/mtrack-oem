@@ -94,6 +94,9 @@ async function run(){
         hu.feed('de.bmw.infotainment.vehicle.Vehicle2','statusCarSpeed2',{speedVehicleCentreOfGravity:speed*64});
     };
     await until(()=>status==='Off','startup');
+    assert.strictEqual(hu.settings.get('bottomRow'),'bmw');
+    assert.strictEqual(hu.settings.get('tachometer'),'auto');
+    press('SET_TACHOMETER',1);
     press('START');await sleep(60);
     assert(!sock && /waiting/.test(status));
     feed(90,2400);press('START');await sleep(70);
@@ -114,7 +117,7 @@ async function run(){
     assert.strictEqual(alpha(950,650),0,'Check Control');
     assert.strictEqual(alpha(607,666),0,'seat belt');
     assert.strictEqual(alpha(1420,664),0,'OEM gear');
-    for(const x of [170,420,1250,1685]) assert.strictEqual(alpha(x,690),255,'custom strip '+x);
+    for(const x of [170,420,1250,1685]) assert.strictEqual(alpha(x,690),0,'BMW strip '+x);
     if(process.env.TEST_PARKED) require('fs').writeFileSync(process.env.TEST_PARKED,canvas);
     press('START');press('SET_TANKLITRES',38);
     await sleep(100);
@@ -180,8 +183,8 @@ async function run(){
     reply({ev:'layer',ref:layerRef,state:'suspended',reason:'exclusive'});
     await until(()=>/Off.*suspended.*exclusive/.test(status),'lost visible layer');
     await startHeld();
+    // The 33 ms guard can close the socket before a final reply is written.
     feed(1,750);
-    reply({ev:'layer',ref:layerRef,state:'shown'});
     await until(()=>/Off.*standstill/.test(status),'motion during activation');
     await startHeld();
     reply({ev:'error',op:'layer',ref:layerRef,reason:'pixel budget'});

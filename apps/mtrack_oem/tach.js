@@ -1,0 +1,64 @@
+'use strict';
+// The immutable coverage texture preserves the SVG's contours and graduations.
+// One vec4 moves both needles together. Positions are measured in mask pixels.
+const fs = `
+precision mediump float;
+varying vec2 v_uv;
+uniform sampler2D u_mask;
+uniform vec4 u_tips;
+uniform vec3 u_geometry;
+void main() {
+    float a = texture2D(u_mask, v_uv).r;
+    float y = floor(v_uv.y * u_geometry.x);
+    bool left = v_uv.x < 0.5;
+    float head = left ? u_tips.x : u_tips.y;
+    float endY = left ? u_tips.z : u_tips.w;
+    float dy = y - head;
+    if (a <= 0.0 || head < 0.0 || y > endY || dy < -u_geometry.y) {
+        gl_FragColor = vec4(0.0);
+        return;
+    }
+    vec3 col;
+    if (dy >= 0.0) {
+        float t = clamp(dy/max(1.0,endY-head),0.0,1.0);
+        vec3 mid = vec3(163.0,161.0,174.0);
+        col = t < 0.34 ? mix(vec3(177.0,176.0,187.0), mid, t/0.34)
+                       : mix(mid,vec3(70.0,69.0,82.0),(t-0.34)/0.66);
+    } else if (dy >= -u_geometry.z) {
+        col = vec3(248.0,13.0,30.0);
+    } else {
+        col = vec3(224.0,0.0,25.0);
+        a *= 0.67*pow(max(0.0,(dy+u_geometry.y)/(u_geometry.y-u_geometry.z)),1.45);
+    }
+    gl_FragColor = vec4(col/255.0, a);
+}`;
+
+function attach(c,track,visible) {
+    const [w,h,mask,x,y]=track.art.mask;
+    const base=track.art.face[2],coverage=Buffer.alloc(w*h);
+    for(const blade of track.rows)for(const r of blade.rows){
+        for(let i=r.start;i<r.end;i++){
+            const p=r.offset+i;
+            coverage[p]=Math.min(255,Math.round(255*mask[p]/Math.max(1,255-base[(r.y*1920+i)*4+1])));
+        }
+    }
+    let asset=0,ref=0,last='',updates=0;
+    const drop=()=>{if(ref)c.drop(ref);if(asset)c.drop(asset);};
+    try {
+        asset=c.asset({target:'panel',format:'r8',sampling:'nearest',w,h});
+        if(!asset||!c.pixels(asset,null,coverage))throw Error('RPM mask rejected');
+        ref=c.effect({target:'panel',klass:'content',z:2,x,y,w,h,visible,fs});
+        if(!ref)throw Error('RPM effect rejected');
+        c.bind(ref,'u_mask',asset);
+        c.uniform(ref,'u_geometry',[h,track.glow,track.edge]);
+        function set(heads,bottoms){
+            const v=[heads[0]===null?-1:heads[0]-y,heads[1]===null?-1:heads[1]-y,bottoms[0]-y,bottoms[1]-y];
+            const key=v.join(',');
+            if(key===last)return;
+            c.uniform(ref,'u_tips',v);
+            last=key;updates++;
+        }
+        return {ref,asset,set,drop,get updates(){return updates;}};
+    } catch(e) {drop();throw e;}
+}
+module.exports={attach,fs};

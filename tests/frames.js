@@ -37,7 +37,7 @@ for(const rpm of [0,750,1200,2800,4100,4700,5400,5800,6300,6650,6700,7000,8000,7
   assert(bright.length>40 && bright[0]>=915 && bright[bright.length-1]<=1004);
  }
  // Inner fuel rim at the 3/4 tick must disappear as the tank drains.
- const rim=frame[(455*W+73)*4];
+ const rim=frame[(505*W+73)*4];
  if(v.fuel===null || v.fuel<0.67)assert(rim<40,'fuel rim above fill');
  if(v.fuel>0.9)assert(rim>210,'missing illuminated fuel rim');
  const expected=Object.create(Track.prototype);
@@ -75,7 +75,7 @@ function checkArea(name,x0,y0,x1,y1,opacity){
  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
   const i=(y*W+x)*4;
   assert.strictEqual(frame[i+3],opacity,name);
-  if(opacity) assert.strictEqual(frame[i]|frame[i+1]|frame[i+2],0,name);
+  if(opacity && x>=245 && x<1690) assert.strictEqual(frame[i]|frame[i+1]|frame[i+2],0,name);
  }
 }
 checkArea('fuel trim',65,640,215,658,255);
