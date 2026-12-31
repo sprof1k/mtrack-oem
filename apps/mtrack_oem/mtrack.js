@@ -20,7 +20,12 @@ function panelFace(face,info) {
     // the message and drive-mode areas, without clipping their new tips.
     for(let y=640;y<660;y++){
         if(!info)rgba.fill(OPAQUE,4*(y*W+245),4*(y*W+1690));
-        rgba.fill(0,4*(y*W+(y<648?730:716)),4*(y*W+(y<656?1168:1380)));
+        let left=y<648?730:716;
+        // G12 M Track: two small pieces of the stock dial extend into the
+        // upper-left corner of the message cutout below the left RPM zero.
+        // Follow their sloping ends. Leave the rest of the BMW strip alone.
+        if(!info && y<653)left=y<648?742-(y-640):729-(y-648);
+        rgba.fill(0,4*(y*W+left),4*(y*W+(y<656?1168:1380)));
     }
     // Bottom of the cropped sign, stopping before BMW's belt light.
     for(let y=ART_H;y<670;y++)rgba.fill(OPAQUE,4*(y*W+484),4*(y*W+582));

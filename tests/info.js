@@ -43,7 +43,7 @@ for(let i=0;i<speeds.length;i++){
  if(i)assert(head(speeds[i],true)<head(speeds[i-1],true));
 }
 draw(0);
-for(const pair of [[740,641],[1180,680],[1420,667],[585,681],[412,695],[1650,690]]){
+for(const pair of [[740,641],[721,649],[1180,680],[1420,667],[585,681],[412,695],[1650,690]]){
  assert.strictEqual(frame[(pair[1]*1920+pair[0])*4+3],0);
 }
 const ref=new Info();

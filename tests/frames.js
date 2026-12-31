@@ -86,6 +86,17 @@ for(const stage of ['P','N','R','D','S','M']){
  }
 }
 console.log('Centred gear, speed and unit clearance passed.');
+// Sample peak outline contrast against the nearby fill at the upper
+// shoulders, outside bends and lower runs of both side plaques.
+for(const [x,y,dx,dy] of [[363,111,0,1],[142,271,1,0],[279,536,0,-1],
+                            [1570,119,0,1],[1791,289,-1,0],[1629,535,0,-1]]){
+ const light=i=>{
+  const p=4*((y+dy*i)*W+x+dx*i);
+  return (frame[p]+frame[p+1]+frame[p+2])/3;
+ };
+ const delta=Math.max(light(-1),light(0),light(1),light(2))-light(6);
+ assert(delta>=25&&delta<=42,'side outline contrast '+x+','+y+' = '+delta);
+}
 // The transparent area remains at native coordinates through every update.
 function checkArea(name,x0,y0,x1,y1,opacity){
  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
@@ -100,8 +111,15 @@ checkArea('sign edge',490,640,577,669,255);
 checkArea('dial right',1170,640,1680,656,255);
 checkArea('oil trim',1710,640,1885,658,255);
 checkArea('left trim',716,640,730,648,255);
-checkArea('door icon and native messages',730,640,1168,720,0);
-checkArea('lower door icon',716,648,730,720,0);
+// The upper ledge and lower sliver come from different rows of the G12 dial.
+checkArea('upper sliver',730,640,735,648,255);
+checkArea('upper point',735,640,741,642,255);
+checkArea('lower sliver',716,648,725,653,255);
+checkArea('lower point',725,648,728,650,255);
+checkArea('door icon and native messages',742,640,1168,720,0);
+checkArea('door corner',738,644,742,648,0);
+checkArea('door edge',729,648,742,653,0);
+checkArea('lower door icon',716,653,742,720,0);
 checkArea('belt',587,663,627,701,0);
 checkArea('range and time',80,660,484,720,0);
 checkArea('mode',1220,656,1380,720,0);

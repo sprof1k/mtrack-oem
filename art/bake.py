@@ -63,6 +63,11 @@ for k in ['left','right']:
 for index in (13,19):
  for stop,colour in zip(get(f'paint{index}_linear_20_1744'),('#191a22','#272831','#181922','#09090f')):
   stop.set('stop-color',colour)
+# Match the reference's local rim contrast against the lighter side panels.
+# Retain the original 1.65 unit stroke, offsets and transparent inboard end.
+for index in (14,20):
+ for stop,colour in zip(get(f'paint{index}_linear_20_1744'),('#383943','#4b4a54','#30313c','#30313c')):
+  stop.set('stop-color',colour)
 # Keep BMW M's vector silhouettes. The silver reflection is baked only once.
 ns='{http://www.w3.org/2000/svg}'
 defs=ET.SubElement(r,ns+'defs')

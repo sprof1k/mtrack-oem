@@ -113,7 +113,10 @@ async function run(){
     await until(()=>frames===1 && /active/.test(status),'first frame');
     const alpha=(x,y)=>canvas[(y*1920+x)*4+3];
     assert.strictEqual(alpha(546,663),255,'sign fragment');
+    assert.strictEqual(alpha(738,641),255,'dial below left zero');
+    assert.strictEqual(alpha(722,650),255,'lower dial fragment');
     assert.strictEqual(alpha(745,644),0,'door icon');
+    assert.strictEqual(alpha(722,653),0,'lower door edge');
     assert.strictEqual(alpha(950,650),0,'Check Control');
     assert.strictEqual(alpha(607,666),0,'seat belt');
     assert.strictEqual(alpha(1420,664),0,'OEM gear');
