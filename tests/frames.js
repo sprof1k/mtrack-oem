@@ -25,6 +25,17 @@ for(const rpm of [0,750,1200,2800,4100,4700,5400,5800,6300,6650,6700,7000,8000,7
  Object.assign(v,{rpm,speed:rpm===null?null:Math.round(rpm/24),gear:rpm>1000?'4':'P',stage:rpm>1000?'D':'P',
   torque:rpm===null?null:rpm/10,coolant:rpm===null?null:70+rpm/130,boost:rpm===null?null:rpm/2500,oil:rpm===null?null:50+rpm/80,fuel:rpm===null?null:rpm/8000});
  track.draw(hud,{ref:1,c:client},500,false);
+ // At low RPM the centred M occupies just 74 px. On the way back
+ // down, neither the shift lights nor the old model number may remain.
+ if(rpm===750 || rpm===4300){
+  const y=169;
+  const bright=[];
+  for(let x=798;x<1202;x++){
+   const p=(y*W+x)*4;
+   if(Math.max(frame[p],frame[p+1],frame[p+2])>100)bright.push(x);
+  }
+  assert(bright.length>40 && bright[0]>=962 && bright[bright.length-1]<=1037);
+ }
  // Inner fuel rim at the 3/4 tick must disappear as the tank drains.
  const rim=frame[(443*W+209)*4];
  if(v.fuel===null || v.fuel<0.67)assert(rim<40,'fuel rim above fill');

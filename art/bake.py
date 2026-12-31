@@ -25,7 +25,7 @@ def hide(*keys):
   assert e is not None,k
   e.set("display","none")
 r.set('viewBox','0 458.4375 2250 750');r.set('height','640')
-hide("Нижній-ряд-·-запас-ходу,-час-і-режими","Зелені-індикатори-·-ближнє-світло-й-габарити","DSC-·-контроль-стабілізації","OFF","Знак-LIMIT","LIMIT","shift-bars","driveD","dynamic-speed","dynamic-gear","zeroGlyph","parkGlyph","shift-lights","m8-logo")
+hide("Нижній-ряд-·-запас-ходу,-час-і-режими","Зелені-індикатори-·-ближнє-світло-й-габарити","DSC-·-контроль-стабілізації","OFF","Знак-LIMIT","LIMIT","shift-bars","driveD","dynamic-speed","dynamic-gear","zeroGlyph","parkGlyph","shift-lights","m-logo")
 hide(*['Vector_'+str(i) for i in [17,18,19,20,21,142,143,145,147,165,169]])
 for k in ['torque','kw','boost']:
  hide('pin-'+k,'meter-'+k)
@@ -92,7 +92,7 @@ out['face']=enc(base)
 # Keep each indicator on the same optical centre as the logo.
 for stage in range(8):
  if not stage:
-  node=get('m8-logo')
+  node=get('m-logo')
  else:
   node=get('shift-lights')
   for i in range(7):

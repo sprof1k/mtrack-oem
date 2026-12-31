@@ -93,6 +93,7 @@ async function run(){
     hu.feed('de.bmw.infotainment.vehicle.CDS','statusEngineTemperature',{temperatureEngineDrive:146,temperatureEngineOilDrive:153});
     press('START');
     await until(()=>frames===1 && /active/.test(status),'first frame');
+    if(process.env.TEST_PARKED) require('fs').writeFileSync(process.env.TEST_PARKED,canvas);
     press('START');press('SET_TANKLITRES',38);
     await sleep(100);
     assert.strictEqual(hu.settings.get('tankLitres'),78);

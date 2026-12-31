@@ -1,4 +1,6 @@
-M Track OEM+ 0.1.0
+M Track OEM+ 0.1.1
+M mark: original paths from the BMW M website masthead. BMW trademarks belong to their respective owners.
+https://www.bmw-m.com/etc.clientlibs/settings/wcm/designs/bmwcom/base/resources/ci2020/img/logo-bmw-m.svg
 Based on https://github.com/bimmer-lab/apps (bfecc14c23053159a461fe39f8977fa9686d66bf).
 The cluster_render_client.js file is unmodified and licensed under the Mozilla Public License 2.0.
 Copyright (C) 2026 Robert Nisipeanu. https://mozilla.org/MPL/2.0/
