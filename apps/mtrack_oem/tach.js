@@ -33,10 +33,32 @@ void main() {
     gl_FragColor = vec4(col/255.0, a);
 }`;
 
+const infoFs=`
+precision mediump float;
+varying vec2 v_uv;
+uniform sampler2D u_mask;
+uniform vec4 u_tips;
+uniform vec3 u_geometry;
+void main(){
+    gl_FragColor=vec4(0.0);
+    if(v_uv.x>0.22 && v_uv.x<0.78)return;
+    bool left=v_uv.x<0.5;
+    float head=left?u_tips.x:u_tips.y;
+    float dy=floor(v_uv.y*u_geometry.x)-head;
+    if(head<0.0 || dy<0.0)return;
+    float a=texture2D(u_mask,v_uv).r;
+    if(a<=0.0)return;
+    float t=clamp(dy/max(128.0,u_tips.z-head),0.0,1.0);
+    vec3 top=left?vec3(85.0,213.0,255.0):vec3(255.0,77.0,96.0);
+    vec3 base=left?vec3(7.0,62.0,90.0):vec3(83.0,4.0,19.0);
+    vec3 col=mix(top,base,max(0.0,(t-0.2)/0.8));
+    gl_FragColor=vec4(col/255.0,a*(dy<4.0?1.0:mix(1.0,0.80,min(t*5.0,1.0))));
+}`;
+
 function attach(c,track,visible) {
     const [w,h,mask,x,y]=track.art.mask;
-    const base=track.art.face[2],coverage=Buffer.alloc(w*h);
-    for(const blade of track.rows)for(const r of blade.rows){
+    const base=track.art.face[2],coverage=track.info?mask:Buffer.alloc(w*h);
+    if(!track.info)for(const blade of track.rows)for(const r of blade.rows){
         for(let i=r.start;i<r.end;i++){
             const p=r.offset+i;
             coverage[p]=Math.min(255,Math.round(255*mask[p]/Math.max(1,255-base[(r.y*1920+i)*4+1])));
@@ -47,7 +69,7 @@ function attach(c,track,visible) {
     try {
         asset=c.asset({target:'panel',format:'r8',sampling:'nearest',w,h});
         if(!asset||!c.pixels(asset,null,coverage))throw Error('RPM mask rejected');
-        ref=c.effect({target:'panel',klass:'content',z:2,x,y,w,h,visible,fs});
+        ref=c.effect({target:'panel',klass:'content',z:2,x,y,w,h,visible,fs:track.info?infoFs:fs});
         if(!ref)throw Error('RPM effect rejected');
         c.bind(ref,'u_mask',asset);
         c.uniform(ref,'u_geometry',[h,track.glow,track.edge]);
@@ -58,7 +80,7 @@ function attach(c,track,visible) {
             const next=heads[0]===null?-1:heads[0]-y;
             const right=heads[1]===null?-1:heads[1]-y;
             if(snap || !target || next<0 || target[0]<0 || now<previous || now-previous>64 ||
-                    Math.abs(next-current[0])>40){
+                    Math.abs(next-current[0])>40 || Math.abs(right-current[1])>40){
                 target=current=[next,right];
                 from=null;
             }else{

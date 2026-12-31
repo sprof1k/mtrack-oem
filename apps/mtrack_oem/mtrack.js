@@ -13,13 +13,13 @@ const GLOW = size(89), EDGE = size(11), RAIL = size(171);
 // artwork. Only extend black over those ends.
 // Coordinates are exclusive at the right and bottom. Zero alpha keeps
 // BMW's message area, seat belt light, clock, gear and drive mode visible.
-function panelFace(face) {
+function panelFace(face,info) {
     const rgba = Buffer.alloc(W * H * 4);
     face.copy(rgba);
     // Only the outer dials continue below 640. Restore transparency over
     // the message and drive-mode areas, without clipping their new tips.
     for(let y=640;y<660;y++){
-        rgba.fill(OPAQUE,4*(y*W+245),4*(y*W+1690));
+        if(!info)rgba.fill(OPAQUE,4*(y*W+245),4*(y*W+1690));
         rgba.fill(0,4*(y*W+(y<648?730:716)),4*(y*W+(y<656?1168:1380)));
     }
     // Bottom of the cropped sign, stopping before BMW's belt light.
@@ -65,16 +65,16 @@ function text(dst,art,kind,s,cx,y) {
     let x=Math.round(cx-(arr.reduce((n,a)=>n+a[0],0)+(arr.length-1)*gap)/2);
     arr.forEach(a=>{stamp(dst,a,x,y);x+=a[0]+gap;});
 }
-function load(){
-    const art=require('./hud_data').json('mtrack.json'),out={};
+function load(info){
+    const art=require('./hud_data').json(info?'info.json':'mtrack.json'),out={};
     Object.keys(art).forEach(k=>{
         const a=art[k],bytes=zlib.inflateSync(Buffer.from(a[2],'base64'));
         if(bytes.length!==a[0]*a[1]*(k==='mask'?1:4))throw Error('invalid sprite '+k);
         out[k]=[a[0],a[1],bytes].concat(a.slice(3));
     });
     if(!out.face||out.face[0]!==W||out.face[1]!==ART_H)throw Error('missing M Track art');
-    if(out.face[3]!==Z||out.face[4]!==DX||out.face[5]!==DY)throw Error('wrong artwork scale');
-    out.face=panelFace(out.face[2]);
+    if(!info&&(out.face[3]!==Z||out.face[4]!==DX||out.face[5]!==DY))throw Error('wrong artwork scale');
+    out.face=panelFace(out.face[2],info);
     return out;
 }
 function makeRows(sprite,right){
@@ -246,10 +246,10 @@ function bottomRow(track,hud,now,update) {
 }
 const OPAQUE=Buffer.from([0,0,0,255]);
 class Track {
-    constructor(){
+    constructor(info){
         this.glow=GLOW;this.edge=EDGE;
-        this.art=load();this.frame=Buffer.from(this.art.face[2]);
-        this.rows=[makeRows(this.art.mask,false),makeRows(this.art.mask,true)];
+        this.art=load(info);this.frame=Buffer.from(this.art.face[2]);
+        this.rows=info?null:[makeRows(this.art.mask,false),makeRows(this.art.mask,true)];
         this.prev={};this.first=true;
     }
     draw(hud,x,now,force){
@@ -260,7 +260,7 @@ class Track {
             this.prev[key]=val;
             // For a speed digit, a gauge or a shift pair, upload just the
             // changed bounds. In particular, do not resend all three digits.
-            const crop=!first && (key==='speed'||key==='shift'||h<=30);
+            const crop=!first && (key==='speed'||key==='shift'||key.startsWith('infoLabel')||h<=30);
             if(crop){
                 if(!this.scratch || this.scratch.length<w*h) this.scratch=new Uint32Array(w*h);
                 if(!this.words) this.words=new Uint32Array(f.buffer,f.byteOffset,W*H);
@@ -287,6 +287,21 @@ class Track {
             }
             dirty.push(rect);
         };
+        if(this.info)this.info(hud,x,now,first,update,{stamp,text,ink});
+        else this.instruments(hud,x,now,first,update);
+        this.resume=false;
+        if(first){this.first=!x.c.pixels(x.ref,null,f);return;}
+        if(!dirty.length)return;
+        const patch=Buffer.allocUnsafe(dirty.reduce((n,r)=>n+r.w*r.h*4,0));
+        let offset=0;
+        dirty.forEach(r=>{for(let j=0;j<r.h;j++){
+            const p=((j+r.y)*W+r.x)*4;
+            f.copy(patch,offset,p,p+r.w*4);offset+=r.w*4;
+        }});
+        if(!x.c.pixels(x.ref,dirty,patch))this.first=true;
+    }
+    instruments(hud,x,now,first,update){
+        const a=this.art,f=this.frame;
         const raw=k=>hud._raw(k),rpm=raw('rpm'),speed=raw('speed'),torque=raw('torque');
         const gear=hud._token('gearnum'),stage=hud._token('stage');
         const sp=hud._shift();
@@ -298,7 +313,6 @@ class Track {
         spriteUpdate('shift',count,shift,()=>stamp(f,shift,shift[3],shift[4]));
         const val=finite(speed)&&speed>=0&&speed<999.5?String(Math.round(speed)):'--';
         const snap=first||this.resume;
-        this.resume=false;
         // Throttle just the expensive glyph uploads, never the live safety checks.
         if(snap||!x.tach||now<this.speedAt||now-this.speedAt>=200||
                 val==='--'||val==='0'||this.prev.speed==='--'||this.prev.speed==='0'){
@@ -351,15 +365,6 @@ class Track {
         spriteUpdate('fuel',fuel,a.fuelArc,()=>sideGauge(f,a,fuel,false));
         spriteUpdate('oil',oil,a.oilArc,()=>sideGauge(f,a,finite(oil)?(oil-50)/100:null,true));
         bottomRow(this,hud,now,update);
-        if(first){this.first=!x.c.pixels(x.ref,null,f);return;}
-        if(!dirty.length)return;
-        const patch=Buffer.allocUnsafe(dirty.reduce((n,r)=>n+r.w*r.h*4,0));
-        let offset=0;
-        dirty.forEach(r=>{for(let j=0;j<r.h;j++){
-            const p=((j+r.y)*W+r.x)*4;
-            f.copy(patch,offset,p,p+r.w*4);offset+=r.w*4;
-        }});
-        if(!x.c.pixels(x.ref,dirty,patch))this.first=true;
     }
 }
 module.exports={Track,tip,width:W,height:H};

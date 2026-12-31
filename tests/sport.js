@@ -95,6 +95,32 @@ async function run(){
     await until(()=>!wire.layers.has(fx.ref));
     assert.strictEqual(wire.layers.size,1);
     press('STOP');await until(()=>closed===2);
+    const setting=(k,row)=>hu.ui.comp('SET_'+k).emit('action',{row});
+    assert.strictEqual(hu.settings.get('layout'),'track');
+    setting('LAYOUT',1);
+    await until(()=>hu.settings.get('layout')==='info');
+    rpm(800);speed(0);mode(2);press('START');
+    await until(()=>/Mode info active.*GPU/.test(status));
+    assert.strictEqual(wire.frames.length,2);
+    const id8=layer('effect');
+    assert(id8.fs.includes('u_tips'));
+    wire._event({ev:'error',op:'bind',ref:id8.ref,reason:'bench rejection'});
+    await until(()=>closed===3&&/requires GPU/.test(status));
+    setting('TACHOMETER',1);
+    await until(()=>hu.settings.get('tachometer')==='cpu');
+    rpm(800);speed(0);press('START');
+    await wait(50);
+    assert.strictEqual(opens,3);
+    setting('TACHOMETER',0);
+    await until(()=>hu.settings.get('tachometer')==='auto');
+    mode(2);rpm(800);speed(0);press('FOLLOW');
+    await until(()=>/Mode info active.*GPU/.test(status));
+    wire.blocked=true;
+    for(let i=0;i<24&&closed<4;i++){
+        mode(2);rpm(800);speed(0);await wait(100);
+    }
+    assert.strictEqual(closed,4);
+    assert(/renderer slow/.test(status),status);
     assert.strictEqual(errors,0);
     console.log('SPORT, SPORT+, BMW fallback, D/S/M, GPU refusal and stop passed.');
 }

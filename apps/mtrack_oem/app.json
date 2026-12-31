@@ -1,8 +1,8 @@
 {
   "id": "mtrack_oem",
   "title": "M Track OEM+",
-  "description": "Single instrument panel for iDrive 7. Metric units. Requires cluster-render. Experimental build for stationary evaluation.",
-  "version": "0.1.8",
+  "description": "M Track and Mode info for iDrive 7. Metric units. Requires cluster-render. Experimental build for stationary evaluation.",
+  "version": "0.1.9",
   "vendor": "custom",
   "loggingId": "MTOP",
   "autostart": false,
@@ -51,7 +51,7 @@
         [
           "button",
           "START",
-          "Enable M Track"
+          "Enable cluster"
         ],
         [
           "button",
@@ -61,12 +61,19 @@
         [
           "button",
           "STOP",
-          "Turn off M Track"
+          "Turn off cluster"
         ]
       ]
     }
   ],
   "settings": [
+    {
+      "key": "layout",
+      "label": "Cluster (next start)",
+      "type": "choice",
+      "default": "track",
+      "options": [["track", "M Track"], ["info", "Mode info (ID8 / GPU)"]]
+    },
     {
       "key": "tachometer",
       "label": "Tachometer (next start)",
