@@ -12,6 +12,7 @@ client.ClusterRender = class extends client.ClusterRender {
 };
 const canvas=Buffer.alloc(1920*640*4);
 let layers=0, frames=0, patches=0, closed=0, failures=0, sock, status='';
+let hold=false, reply, layerRef;
 const server = net.createServer(s => {
     sock=s;
     let buf=Buffer.alloc(0);
@@ -39,7 +40,12 @@ const server = net.createServer(s => {
                     assert.strictEqual(m.w,1920);
                     assert.strictEqual(m.h,640);
                     layers++;
-                    send({ev:'layer',ref:m.ref,state:'shown'});
+                    layerRef=m.ref;
+                    reply=send;
+                    if (hold) {
+                        send({ev:'target',target:'panel',state:'acquiring'});
+                        send({ev:'layer',ref:m.ref,state:'waiting',reason:'acquiring slot'});
+                    } else send({ev:'layer',ref:m.ref,state:'shown'});
                 }
             } else if(type===70){
                 if(b.readUInt16LE(12)) {
@@ -123,6 +129,49 @@ async function run(){
     await until(()=>/disconnected/.test(status),'renderer loss');
     await sleep(400);
     assert.strictEqual(layers,3);
+    hold=true;
+    async function startHeld() {
+        const before=frames;
+        feed(0,750);
+        press('START');
+        await until(()=>frames===before+1 && /Waiting.*acquiring/.test(status),'pending panel');
+    }
+    await startHeld();
+    reply({ev:'target',target:'panel',state:'parked',holder:'stock'});
+    await until(()=>/parked stock/.test(status),'holder diagnosis');
+    reply({ev:'target',target:'hud',state:'unavailable'});
+    reply({ev:'target',target:'panel',state:'shown'});
+    reply({ev:'layer',ref:layerRef,state:'stalled'});
+    await until(()=>/Waiting.*stalled/.test(status),'pixels in transit');
+    reply({ev:'layer',ref:layerRef,state:'shown'});
+    await until(()=>/active/.test(status),'delayed acquisition');
+    assert.strictEqual(layers,4);
+    reply({ev:'layer',ref:layerRef,state:'suspended',reason:'exclusive'});
+    await until(()=>/Off.*suspended.*exclusive/.test(status),'lost visible layer');
+    await startHeld();
+    feed(1,750);
+    reply({ev:'layer',ref:layerRef,state:'shown'});
+    await until(()=>/Off.*standstill/.test(status),'motion during activation');
+    await startHeld();
+    reply({ev:'error',op:'layer',ref:layerRef,reason:'pixel budget'});
+    await until(()=>/Off.*refused layer pixel budget/.test(status),'refusal details');
+    await startHeld();
+    reply({ev:'target',target:'panel',state:'unavailable',reason:'test reason'});
+    await until(()=>/Off.*unavailable test reason/.test(status),'unavailable target');
+    await startHeld();
+    press('STOP');
+    await until(()=>status==='Off','cancel pending start');
+    await startHeld();
+    reply({ev:'target',target:'panel',state:'waiting',holder:'foreign',reason:'busy'});
+    await until(()=>/Waiting.*foreign/.test(status),'slot in use');
+    const realNow=Date.now, started=realNow();
+    try {
+        Date.now=()=>started+16000;
+        feed(0,750);
+        await until(()=>/Off.*waiting foreign busy/.test(status),'panel timeout');
+    } finally { Date.now=realNow; }
+    await until(()=>closed===layers,'all connections closed');
+    console.log('Delayed panel, loss, standstill, refusal, target diagnostics, cancel and timeout passed.');
     assert.strictEqual(failures,0);
     console.log('HMI, signal gates, single layer, updates, settings, stop, stale data and renderer loss passed.');
     server.close();
