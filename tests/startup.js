@@ -10,7 +10,7 @@ const client = require(path.join(stage,'source/javascript/cluster_render_client'
 client.ClusterRender = class extends client.ClusterRender {
     constructor(id) { super(id, pipe); }
 };
-const canvas=Buffer.alloc(1920*640*4);
+const canvas=Buffer.alloc(1920*670*4);
 let layers=0, frames=0, patches=0, closed=0, failures=0, sock, status='';
 let hold=false, reply, layerRef;
 const server = net.createServer(s => {
@@ -38,7 +38,9 @@ const server = net.createServer(s => {
                 if(m.op==='layer'){
                     assert.strictEqual(m.target,'panel');
                     assert.strictEqual(m.w,1920);
-                    assert.strictEqual(m.h,640);
+                    assert.strictEqual(m.h,670);
+                    assert.strictEqual(m.iw,m.w);
+                    assert.strictEqual(m.ih,m.h);
                     layers++;
                     layerRef=m.ref;
                     reply=send;
@@ -64,7 +66,7 @@ const server = net.createServer(s => {
                     patches++;
                 }
                 else {
-                    assert.strictEqual(b.length,14+1920*640*4);
+                    assert.strictEqual(b.length,14+1920*670*4);
                     frames++;
                     b.copy(canvas,0,14);
                 }
@@ -99,6 +101,12 @@ async function run(){
     hu.feed('de.bmw.infotainment.vehicle.CDS','statusEngineTemperature',{temperatureEngineDrive:146,temperatureEngineOilDrive:153});
     press('START');
     await until(()=>frames===1 && /active/.test(status),'first frame');
+    const alpha=(x,y)=>canvas[(y*1920+x)*4+3];
+    assert.strictEqual(alpha(546,663),255,'sign fragment');
+    assert.strictEqual(alpha(745,644),0,'door icon');
+    assert.strictEqual(alpha(950,650),0,'Check Control');
+    assert.strictEqual(alpha(607,666),0,'seat belt');
+    assert.strictEqual(alpha(1420,664),0,'OEM gear');
     if(process.env.TEST_PARKED) require('fs').writeFileSync(process.env.TEST_PARKED,canvas);
     press('START');press('SET_TANKLITRES',38);
     await sleep(100);

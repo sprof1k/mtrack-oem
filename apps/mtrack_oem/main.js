@@ -3,7 +3,7 @@
 const mgu = require('./kit/mgu');
 const { ClusterRender } = require('./cluster_render_client');
 const Live = require('./live');
-const { Track } = require('./mtrack');
+const { Track, width, height } = require('./mtrack');
 
 // The iDrive 7 renderer may wait up to 10 s for the stock display at boot.
 const START_MS = 15000;
@@ -75,7 +75,7 @@ mgu.run({
                     ctx.log.info('cluster-render ' + c.backend + ' ' + c.targets);
                     try {
                         s.ref = c.image({target:'panel', klass:'content', z:1, x:0, y:0,
-                            w:1920, h:640, iw:1920, ih:640});
+                            w:width, h:height, iw:width, ih:height});
                         if (!s.ref) return stop('Off - layer unavailable');
                         paint(s);
                     } catch (e) { ctx.log.error(String(e)); stop('Off - image creation failed'); }

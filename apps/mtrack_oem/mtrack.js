@@ -2,7 +2,26 @@
 // M Track OEM+ panel renderer. Node 8 syntax, no DOM, no timers or vehicle I/O.
 // Upload a base image once, then only changed rectangles to cluster-render.
 const zlib = require('zlib');
-const W = 1920, H = 640, K = W / 2250;
+const W = 1920, ART_H = 640, H = 670, K = W / 2250;
+// G12 LCI, native 1920 x 720 panel. The stock dial ends sit below the
+// artwork. Only extend black over those ends, never scale the dashboard.
+// Coordinates are exclusive at the right and bottom. Zero alpha keeps
+// BMW's message area, seat belt light, clock, gear and drive mode visible.
+function panelFace(face) {
+    const rgba = Buffer.alloc(W * H * 4);
+    face.copy(rgba);
+    function cover(left, right, bottom) {
+        for (let y = ART_H; y < bottom; y++) {
+            let a = (y * W + left) * 4 + 3;
+            for (let x = left; x < right; x++, a += 4) rgba[a] = 255;
+        }
+    }
+    cover(0, 716, 660);        // left arcs
+    cover(484, 582, H);        // bottom of the cropped speed sign, before the belt light
+    cover(1168, 1380, 656);    // above the two-line COMFORT PLUS label
+    cover(1380, W, 660);       // above gear and ambient temperature
+    return [W, H, rgba];
+}
 const Y = y => (y - 435) * K - 20;
 const finite = Number.isFinite;
 const clamp = n => Math.min(1, Math.max(0, n));
@@ -47,7 +66,8 @@ function load(){
         if(bytes.length!==a[0]*a[1]*(k==='mask'?1:4))throw Error('invalid sprite '+k);
         out[k]=[a[0],a[1],bytes];
     });
-    if(!out.face||out.face[0]!==W||out.face[1]!==H)throw Error('missing M Track art');
+    if(!out.face||out.face[0]!==W||out.face[1]!==ART_H)throw Error('missing M Track art');
+    out.face=panelFace(out.face[2]);
     return out;
 }
 function makeRows(mask,lo,hi){
@@ -184,4 +204,4 @@ class Track {
         if(!x.c.pixels(x.ref,dirty,patch))this.first=true;
     }
 }
-module.exports={Track,tip};
+module.exports={Track,tip,width:W,height:H};

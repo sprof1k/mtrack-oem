@@ -2,7 +2,7 @@
 // Run after the bench has built the app. Check the actual packed artwork and pixel patches.
 const assert=require('assert');
 const {Track,tip}=require('../dist/mtrack_oem/source/javascript/mtrack');
-const W=1920,H=640,frame=Buffer.alloc(W*H*4);
+const W=1920,H=670,frame=Buffer.alloc(W*H*4);
 const track=new Track();
 let changed=0,full=0,tests=0;
 const client={pixels(ref,rects,b){
@@ -51,6 +51,26 @@ for(const rpm of [0,750,1200,2800,4100,4700,5400,5800,6300,6650,6700,7000,8000,7
 }return true;}}},500,true);
  tests++;
 }
+// The photo-derived mask must survive every update. Check the whole area
+// and its boundaries, including the part of the 720-line panel below it.
+function checkArea(name,x0,y0,x1,y1,opacity){
+ for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+  const i=(y*W+x)*4;
+  assert.strictEqual(y<H?frame[i+3]:0,opacity,name);
+  if(opacity) assert.strictEqual(frame[i]|frame[i+1]|frame[i+2],0,name);
+ }
+}
+checkArea('fuel trim',65,640,215,658,255);
+checkArea('dial left',235,640,716,655,255);
+checkArea('sign edge',490,640,577,669,255);
+checkArea('dial right',1170,640,1680,656,255);
+checkArea('oil trim',1710,640,1885,658,255);
+checkArea('door icon and native messages',716,640,1168,720,0);
+checkArea('belt',587,663,627,701,0);
+checkArea('range and time',80,660,484,720,0);
+checkArea('mode',1220,656,1380,720,0);
+checkArea('gear and temperature',1380,660,1840,720,0);
+console.log('G12 trim coverage and transparent OEM message windows passed.');
 assert.strictEqual(full,1);
 assert(track.art.face[2].equals(original));
 console.log(tests+' frame comparisons passed. '+full+' full upload, mean patch '+Math.round(changed/(tests-1))+' bytes.');
