@@ -11,8 +11,20 @@ let bytes=0,uploads=0,full=0;
 const c={asset:()=>2,effect:()=>3,bind:()=>{},
  uniform:(id,k,v)=>{if(k==='u_tips')history.push(v);},
  pixels(id,rects,b){
-  if(id===2){uploads++;return true;}
+  if(id===2){
+   const [w,h,m]=track.art.mask;
+   const strip=w/6;
+   assert.strictEqual(b.length,2*strip*h);
+   for(let i=0;i<h;i++){
+    const off=i*2*strip;
+    assert(m.slice(i*w+strip,(i+1)*w-strip).every(v=>!v),'mask truncated');
+    assert(b.slice(off,off+strip).equals(m.slice(i*w,i*w+strip)));
+    assert(b.slice(off+strip,off+2*strip).equals(m.slice((i+1)*w-strip,(i+1)*w)));
+   }
+   uploads++;return true;
+  }
   if(!rects){full++;b.copy(frame);return true;}
+  assert(rects.length<=16);
   let i=0;
   for(const r of rects){
    assert(r.y+r.h<=640 && r.x>=0 && r.x+r.w<=1920);
@@ -60,3 +72,38 @@ assert(bytes<2*1024*1024);
 assert.strictEqual(full,1);
 assert.strictEqual(uploads,1);
 console.log('Mode info: '+moves+' GPU moves in 2 simulated seconds, '+bytes+' patch bytes, one mask.');
+// Switch the running layer to pixels, then drive the needles in both directions.
+// Compare incremental updates with a clean render, including the areas beside
+// the rails where the speed digits and fuel/oil meters sit.
+x.tach=null;
+track.resume=true;
+for(const i of [10,6,7,4,0,1,9,0]){
+ Object.assign(sample,{speed:i*33,rpm:i*800,fuel:i/10,oil:50+10*i});
+ draw(5500+300*(10-i));
+ const clean=new Info();
+ clean.draw(hud,{ref:1,c:expected.c},0,true);
+ assert(track.frame.equals(frame));
+}
+let count=0;
+bytes=0;
+for(let i=1;i<=125;i++){
+ const j=Math.floor(i*16/50);
+ sample.speed=j*2;sample.rpm=j*90;
+ sample.torque=200+j*5;sample.boost=j*.05;
+ const before=bytes;
+ draw(10000+i*16);
+ if(bytes>before)count++;
+}
+assert(count>=110);
+assert(bytes<8*1024*1024);
+assert.strictEqual(full,1);
+console.log('Mode info CPU: '+count+' patches in 2 simulated seconds, '+bytes+' bytes.');
+Object.assign(sample,{speed:null,rpm:null});
+draw(12100);
+assert.strictEqual(track.prev.speed,'--');
+const [w,h,mask,left,top]=track.art.mask;
+for(let i=0;i<mask.length;i++){
+ if(!mask[i])continue;
+ const p=4*((top+Math.floor(i/w))*1920+left+i%w);
+ assert.strictEqual(frame.readUInt32LE(p),track.art.face[2].readUInt32LE(p));
+}

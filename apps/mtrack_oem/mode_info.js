@@ -18,14 +18,19 @@ function head(value,left){
 }
 class Info extends Track{
     constructor(){super(true);}
-    info(hud,x,now,first,update,draw){
+    info(hud,x,now,first,update,draw,dirty){
         const a=this.art,f=this.frame,raw=k=>hud._raw(k);
         const rpm=raw('rpm'),speed=raw('speed');
         const gear=hud._token('gearnum'),stage=hud._token('stage');
         const snap=first||this.resume,changed=this.prev.gear!==gear+stage;
-        x.tach.set([head(speed,true),head(rpm,false)],ends,now,
-            snap||changed||rpm>=hud._shift().rpm||!valid(rpm)||!valid(speed)||
-            (speed===0&&this.prev.speed!=='0')||(rpm===0&&this.running));
+        const heads=[head(speed,true),head(rpm,false)];
+        const immediate=snap||changed||rpm>=hud._shift().rpm||!valid(rpm)||!valid(speed)||
+            (speed===0&&this.prev.speed!=='0')||(rpm===0&&this.running);
+        if(x.tach)x.tach.set(heads,ends,now,immediate);
+        else{
+            if(!this.paintPixels)this.paintPixels=require('./info_pixels')(this);
+            this.paintPixels(heads,ends,now,immediate,dirty);
+        }
         this.running=rpm>0;
         const val=valid(speed)&&speed>=0&&speed<999.5?String(Math.round(speed)):'--';
         if(snap||now<this.speedAt||now-this.speedAt>=200||val==='--'||val==='0'||

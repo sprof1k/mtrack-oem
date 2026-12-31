@@ -56,11 +56,13 @@ mgu.run({
             if(!healthy(s))return;
             s.shown=true;
             if(s.info){s.windowStart=Date.now();s.ticks=0;}
-            status((s.info?'Mode info':'M Track')+' active - km/h - '+(s.tach?'GPU':'CPU')+(s.follow?' - SPORT auto':''));
+            status((s.info?'Mode info':'M Track')+' active - km/h - '+(s.tach?'GPU':'CPU')+(s.follow?' - SPORT auto':'')+
+                (s.info&&s.gpuReason?' / '+s.gpuReason:''));
         }
         function fallback(s,why) {
             if(!s.tach)return;
-            if(s.info)return stop('Off - Mode info requires GPU');
+            s.gpuReason=why||'effect error';
+            s.track.resume=true;
             ctx.log.warn('RPM effect unavailable, using pixels: '+why);
             s.tach.drop();
             s.tach=null;
@@ -104,7 +106,7 @@ mgu.run({
                     }
                 }
                 if(!s.visible)return;
-                if(s.baseShown && s.tach && !s.tachShown && now-s.since>7000)
+                if(s.baseShown && s.tach && !s.tachShown && now-s.since>(s.info?1500:7000))
                     return fallback(s,'no effect confirmation');
                 // A local callback/backpressure guard, not a measurement of panel FPS.
                 if(s.info&&s.shown){
@@ -117,7 +119,7 @@ mgu.run({
                 }
                 // One outstanding socket write. Do not enqueue old telemetry.
                 if(s.c.blocked && !s.track.first)return;
-                if(!s.tach && now-s.lastPaint<95 && now>=s.lastPaint)return;
+                if(!s.info && !s.tach && now-s.lastPaint<95 && now>=s.lastPaint)return;
                 s.lastPaint=now;
                 s.track.draw(signals,s,now,false);
                 if(s.track.first)return stop('Off - frame rejected');
@@ -141,7 +143,6 @@ mgu.run({
             if(current)stop();
             try{
                 const info=signals.setting('layout')==='info';
-                if(info&&signals.setting('tachometer')!=='auto')return stop('Off - Mode info requires GPU');
                 const c=new ClusterRender(ctx.spec.id),now=Date.now();
                 const Layout=info?require('./mode_info').Info:Track;
                 const s={c,info,track:new Layout(),since:now,ref:0,shown:false,follow,visible:true,
@@ -161,9 +162,8 @@ mgu.run({
                         if(!s.ref)return stop('Off - layer unavailable');
                         if(signals.setting('tachometer')==='auto'){
                             try {s.tach=tachometer.attach(c,s.track,s.visible);}
-                            catch(e){ctx.log.warn('GPU unavailable: '+e);}
+                            catch(e){s.gpuReason='init: '+e.message;ctx.log.warn('GPU unavailable: '+e);}
                         }
-                        if(info&&!s.tach)return stop('Off - Mode info requires GPU');
                         s.track.draw(signals,s,Date.now(),false);
                         if(s.track.first)return stop('Off - frame rejected');
                         if(!s.visible)status('BMW - waiting for SPORT / SPORT+');
@@ -179,7 +179,7 @@ mgu.run({
                     if(s!==current)return;
                     const gpu=s.tach && ref===s.tach.ref;
                     if(ref!==s.ref && !gpu)return;
-                    if(gpu && state==='error')return fallback(s,reason);
+                    if(gpu && state==='error')return fallback(s,'effect: '+(reason||state));
                     if(!s.visible && state!=='error')return;
                     s.layer=state;s.reason=reason;
                     if(state==='shown'){
@@ -192,7 +192,7 @@ mgu.run({
                 });
                 c.on('refused',(op,ref,reason)=>{
                     if(s!==current)return;
-                    if(s.tach && (ref===s.tach.ref||ref===s.tach.asset))return fallback(s,reason);
+                    if(s.tach && (ref===s.tach.ref||ref===s.tach.asset))return fallback(s,op+': '+(reason||'refused'));
                     if(ref && ref!==s.ref && !c.layers.has(ref))return;
                     stop('Off - refused '+op+(reason?' '+reason:''));
                 });

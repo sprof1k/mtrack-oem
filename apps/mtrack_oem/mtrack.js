@@ -287,7 +287,7 @@ class Track {
             }
             dirty.push(rect);
         };
-        if(this.info)this.info(hud,x,now,first,update,{stamp,text,ink});
+        if(this.info)this.info(hud,x,now,first,update,{stamp,text,ink},dirty);
         else this.instruments(hud,x,now,first,update);
         this.resume=false;
         if(first){this.first=!x.c.pixels(x.ref,null,f);return;}

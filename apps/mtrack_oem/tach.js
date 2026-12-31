@@ -41,12 +41,13 @@ uniform vec4 u_tips;
 uniform vec3 u_geometry;
 void main(){
     gl_FragColor=vec4(0.0);
-    if(v_uv.x>0.22 && v_uv.x<0.78)return;
+    if(v_uv.x>0.1667 && v_uv.x<0.8333)return;
     bool left=v_uv.x<0.5;
     float head=left?u_tips.x:u_tips.y;
     float dy=floor(v_uv.y*u_geometry.x)-head;
     if(head<0.0 || dy<0.0)return;
-    float a=texture2D(u_mask,v_uv).r;
+    vec2 uv=vec2(v_uv.x*3.0-(left?0.0:2.0),v_uv.y);
+    float a=texture2D(u_mask,uv).r;
     if(a<=0.0)return;
     float t=clamp(dy/max(128.0,u_tips.z-head),0.0,1.0);
     vec3 top=left?vec3(85.0,213.0,255.0):vec3(255.0,77.0,96.0);
@@ -55,9 +56,48 @@ void main(){
     gl_FragColor=vec4(col/255.0,a*(dy<4.0?1.0:mix(1.0,0.80,min(t*5.0,1.0))));
 }`;
 
+function motion(y){
+    // With 20 Hz telemetry, traverse a small step in three display ticks.
+    // Never extrapolate past a reading or queue samples behind a stalled socket.
+    let target,from,current,start,previous;
+    return function sample(heads,bottoms,now,snap){
+        const next=heads[0]===null?-1:heads[0]-y;
+        const right=heads[1]===null?-1:heads[1]-y;
+        if(snap || !target || next<0 || target[0]<0 || now<previous || now-previous>64 ||
+                Math.abs(next-current[0])>40 || Math.abs(right-current[1])>40){
+            target=current=[next,right];
+            from=null;
+        }else{
+            if(next!==target[0] || right!==target[1]){
+                target=[next,right];
+                from=current;
+                start=now;
+            }
+            if(from){
+                const t=Math.min(1,(now-start+16)/48);
+                current=target.map((end,i)=>from[i]+(end-from[i])*t);
+                if(t===1)from=null;
+            }
+        }
+        previous=now;
+        return [Math.round(current[0]),Math.round(current[1]),bottoms[0]-y,bottoms[1]-y];
+    };
+}
+
+// The middle two-thirds of the Mode info mask is empty. Place the two strips
+// next to each other in a single small texture, keeping panel geometry.
+function pack(mask,w,h){
+    const strip=w/6,out=Buffer.alloc(strip*2*h);
+    for(let j=0;j<h;j++){
+        mask.copy(out,j*strip*2,j*w,j*w+strip);
+        mask.copy(out,(j*2+1)*strip,(j+1)*w-strip,(j+1)*w);
+    }
+    return out;
+}
+
 function attach(c,track,visible) {
     const [w,h,mask,x,y]=track.art.mask;
-    const base=track.art.face[2],coverage=track.info?mask:Buffer.alloc(w*h);
+    const base=track.art.face[2],coverage=track.info?pack(mask,w,h):Buffer.alloc(w*h);
     if(!track.info)for(const blade of track.rows)for(const r of blade.rows){
         for(let i=r.start;i<r.end;i++){
             const p=r.offset+i;
@@ -67,36 +107,15 @@ function attach(c,track,visible) {
     let asset=0,ref=0,last='',updates=0;
     const drop=()=>{if(ref)c.drop(ref);if(asset)c.drop(asset);};
     try {
-        asset=c.asset({target:'panel',format:'r8',sampling:'nearest',w,h});
+        asset=c.asset({target:'panel',format:'r8',sampling:'nearest',w:track.info?w/3:w,h});
         if(!asset||!c.pixels(asset,null,coverage))throw Error('RPM mask rejected');
         ref=c.effect({target:'panel',klass:'content',z:2,x,y,w,h,visible,fs:track.info?infoFs:fs});
         if(!ref)throw Error('RPM effect rejected');
         c.bind(ref,'u_mask',asset);
         c.uniform(ref,'u_geometry',[h,track.glow,track.edge]);
-        // With 20 Hz telemetry, traverse a small step in three display ticks.
-        // Never extrapolate past a reading or queue samples behind a stalled socket.
-        let target,from,current,start,previous;
+        const sample=motion(y);
         function set(heads,bottoms,now,snap){
-            const next=heads[0]===null?-1:heads[0]-y;
-            const right=heads[1]===null?-1:heads[1]-y;
-            if(snap || !target || next<0 || target[0]<0 || now<previous || now-previous>64 ||
-                    Math.abs(next-current[0])>40 || Math.abs(right-current[1])>40){
-                target=current=[next,right];
-                from=null;
-            }else{
-                if(next!==target[0] || right!==target[1]){
-                    target=[next,right];
-                    from=current;
-                    start=now;
-                }
-                if(from){
-                    const t=Math.min(1,(now-start+16)/48);
-                    current=target.map((end,i)=>from[i]+(end-from[i])*t);
-                    if(t===1)from=null;
-                }
-            }
-            previous=now;
-            const v=[Math.round(current[0]),Math.round(current[1]),bottoms[0]-y,bottoms[1]-y];
+            const v=sample(heads,bottoms,now,snap);
             const key=v.join(',');
             if(key===last)return;
             c.uniform(ref,'u_tips',v);
@@ -105,4 +124,4 @@ function attach(c,track,visible) {
         return {ref,asset,set,drop,get updates(){return updates;}};
     } catch(e) {drop();throw e;}
 }
-module.exports={attach,fs};
+module.exports={attach,fs,motion};

@@ -9,7 +9,9 @@ const {headUnit}=require('../kit/tools/hu-stub');
 const {Track}=mod('mtrack');
 const wait=ms=>new Promise(done=>setTimeout(done,ms));
 let status='',wire,opens=0,closed=0,errors=0;
+let refuseMask=false, silentEffect=false;
 class Transport extends client.ClusterRender {
+    asset(options){return refuseMask?0:super.asset(options);}
     _open(){
         opens++;wire=this;this.connected=true;
         this.controls=[];this.frames=[];this.visible={};
@@ -22,6 +24,7 @@ class Transport extends client.ClusterRender {
             this.controls.push(m);
             if(m.op==='layer'||m.op==='set'){
                 this.visible[m.ref]=m.visible;
+                if(silentEffect&&m.kind==='effect')return true;
                 setImmediate(()=>this._event({ev:'layer',ref:m.ref,state:m.visible?'shown':'hidden'}));
             }
             if(m.op==='drop')delete this.visible[m.ref];
@@ -105,22 +108,48 @@ async function run(){
     const id8=layer('effect');
     assert(id8.fs.includes('u_tips'));
     wire._event({ev:'error',op:'bind',ref:id8.ref,reason:'bench rejection'});
-    await until(()=>closed===3&&/requires GPU/.test(status));
+    await until(()=>/Mode info active.*CPU.*bind/.test(status));
+    assert.strictEqual(wire.layers.size,1);
+    const afterFailure=wire.frames.length;
+    rpm(2000);
+    await until(()=>wire.frames.length>afterFailure);
+    press('STOP');await until(()=>closed===3);
     setting('TACHOMETER',1);
     await until(()=>hu.settings.get('tachometer')==='cpu');
     rpm(800);speed(0);press('START');
-    await wait(50);
-    assert.strictEqual(opens,3);
+    await until(()=>/Mode info active.*CPU/.test(status));
+    assert.strictEqual(wire.frames.length,1);
+    assert(!layer('effect'));
+    press('STOP');await until(()=>closed===4);
     setting('TACHOMETER',0);
     await until(()=>hu.settings.get('tachometer')==='auto');
     mode(2);rpm(800);speed(0);press('FOLLOW');
     await until(()=>/Mode info active.*GPU/.test(status));
+    wire._event({ev:'layer',ref:layer('effect').ref,state:'error',reason:'compile failed'});
+    await until(()=>/Mode info active.*CPU.*compile failed/.test(status));
+    mode(4);await until(()=>/BMW - waiting/.test(status));
+    mode(2);rpm(900);speed(0);
+    await until(()=>/Mode info active.*CPU/.test(status));
     wire.blocked=true;
-    for(let i=0;i<24&&closed<4;i++){
+    for(let i=0;i<24&&closed<5;i++){
         mode(2);rpm(800);speed(0);await wait(100);
     }
-    assert.strictEqual(closed,4);
+    assert.strictEqual(closed,5);
     assert(/renderer slow/.test(status),status);
+    refuseMask=true;
+    rpm(800);speed(0);press('START');
+    await until(()=>/Mode info active.*CPU.*init/.test(status));
+    assert.strictEqual(wire.frames.length,1);
+    press('STOP');await until(()=>closed===6);
+    refuseMask=false;
+    silentEffect=true;
+    rpm(800);speed(0);press('START');
+    for(let i=0;i<22&&!/CPU.*no effect/.test(status);i++){
+        rpm(800);speed(0);await wait(100);
+    }
+    assert(/Mode info active.*CPU.*no effect/.test(status),status);
+    assert.strictEqual(wire.layers.size,1);
+    press('STOP');await until(()=>closed===7);
     assert.strictEqual(errors,0);
     console.log('SPORT, SPORT+, BMW fallback, D/S/M, GPU refusal and stop passed.');
 }
