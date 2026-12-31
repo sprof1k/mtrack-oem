@@ -2,7 +2,7 @@
 // Run after the bench has built the app. Check the actual packed artwork and pixel patches.
 const assert=require('assert');
 const {Track,tip}=require('../dist/mtrack_oem/source/javascript/mtrack');
-const W=1920,H=670,frame=Buffer.alloc(W*H*4);
+const W=1920,H=720,frame=Buffer.alloc(W*H*4);
 const track=new Track();
 let changed=0,full=0,tests=0;
 const client={pixels(ref,rects,b){
@@ -25,19 +25,19 @@ for(const rpm of [0,750,1200,2800,4100,4700,5400,5800,6300,6650,6700,7000,8000,7
  Object.assign(v,{rpm,speed:rpm===null?null:Math.round(rpm/24),gear:rpm>1000?'4':'P',stage:rpm>1000?'D':'P',
   torque:rpm===null?null:rpm/10,coolant:rpm===null?null:70+rpm/130,boost:rpm===null?null:rpm/2500,oil:rpm===null?null:50+rpm/80,fuel:rpm===null?null:rpm/8000});
  track.draw(hud,{ref:1,c:client},500,false);
- // At low RPM the centred M occupies just 74 px. On the way back
+ // At low RPM the centred M occupies just 85 px. On the way back
  // down, neither the shift lights nor the old model number may remain.
  if(rpm===750 || rpm===4300){
-  const y=169;
+  const y=140;
   const bright=[];
-  for(let x=798;x<1202;x++){
+  for(let x=727;x<1192;x++){
    const p=(y*W+x)*4;
    if(Math.max(frame[p],frame[p+1],frame[p+2])>100)bright.push(x);
   }
-  assert(bright.length>40 && bright[0]>=962 && bright[bright.length-1]<=1037);
+  assert(bright.length>40 && bright[0]>=915 && bright[bright.length-1]<=1004);
  }
  // Inner fuel rim at the 3/4 tick must disappear as the tank drains.
- const rim=frame[(443*W+209)*4];
+ const rim=frame[(455*W+73)*4];
  if(v.fuel===null || v.fuel<0.67)assert(rim<40,'fuel rim above fill');
  if(v.fuel>0.9)assert(rim>210,'missing illuminated fuel rim');
  const expected=Object.create(Track.prototype);
@@ -51,12 +51,30 @@ for(const rpm of [0,750,1200,2800,4100,4700,5400,5800,6300,6650,6700,7000,8000,7
 }return true;}}},500,true);
  tests++;
 }
-// The photo-derived mask must survive every update. Check the whole area
-// and its boundaries, including the part of the 720-line panel below it.
+// Keep the speed centred through the change from two to three digits.
+function brightSpan(x0,y0,x1,y1){
+ let left=x1,right=x0;
+ for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+  if(frame[(y*W+x)*4]>135){left=Math.min(left,x);right=Math.max(right,x);}
+ }
+ assert(left<=right,'empty readout');
+ return [left,right];
+}
+for(const speed of [0,99,100,163,444,8]){
+ Object.assign(v,{speed,gear:'4',stage:'D'});
+ track.draw(hud,{ref:1,c:client},500,false);
+ for(const span of [brightSpan(810,401,1110,480),brightSpan(798,245,1123,360)]){
+  assert(Math.abs(span[0]+span[1]-1919)<=3,'off centre '+speed+' '+span);
+ }
+ const unit=brightSpan(1110,401,1190,480);
+ assert(unit[0]-brightSpan(810,401,1110,480)[1]>=14,'speed overlaps unit');
+}
+console.log('Centred gear, speed and unit clearance passed.');
+// The transparent area remains at native coordinates through every update.
 function checkArea(name,x0,y0,x1,y1,opacity){
  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
   const i=(y*W+x)*4;
-  assert.strictEqual(y<H?frame[i+3]:0,opacity,name);
+  assert.strictEqual(frame[i+3],opacity,name);
   if(opacity) assert.strictEqual(frame[i]|frame[i+1]|frame[i+2],0,name);
  }
 }

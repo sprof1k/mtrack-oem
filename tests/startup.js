@@ -10,7 +10,7 @@ const client = require(path.join(stage,'source/javascript/cluster_render_client'
 client.ClusterRender = class extends client.ClusterRender {
     constructor(id) { super(id, pipe); }
 };
-const canvas=Buffer.alloc(1920*670*4);
+const canvas=Buffer.alloc(1920*720*4);
 let layers=0, frames=0, patches=0, closed=0, failures=0, sock, status='';
 let hold=false, reply, layerRef;
 const server = net.createServer(s => {
@@ -38,7 +38,7 @@ const server = net.createServer(s => {
                 if(m.op==='layer'){
                     assert.strictEqual(m.target,'panel');
                     assert.strictEqual(m.w,1920);
-                    assert.strictEqual(m.h,670);
+                    assert.strictEqual(m.h,720);
                     assert.strictEqual(m.iw,m.w);
                     assert.strictEqual(m.ih,m.h);
                     layers++;
@@ -66,7 +66,7 @@ const server = net.createServer(s => {
                     patches++;
                 }
                 else {
-                    assert.strictEqual(b.length,14+1920*670*4);
+                    assert.strictEqual(b.length,14+1920*720*4);
                     frames++;
                     b.copy(canvas,0,14);
                 }

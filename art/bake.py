@@ -24,7 +24,23 @@ def hide(*keys):
   e=get(k)
   assert e is not None,k
   e.set("display","none")
-r.set('viewBox','0 458.4375 2250 750');r.set('height','640')
+# Scale the SVG once at build time. Old panel point (980, 0) maps to (960, -54).
+# Keep all crop origins next to their sprites for the Node renderer.
+zoom=1.15
+dx,dy=960-980*zoom,-54
+unit=zoom*1920/2250
+def px(x,y):
+ return (round(x*unit+dx),round((y-458.4375)*unit+dy))
+def sprite(img,box):
+ x,y,right,bottom=box
+ crop=(int(x*zoom+dx),int(y*zoom+dy),round(right*zoom+dx),round(bottom*zoom+dy))
+ return enc(img.crop(crop))+list(crop[:2])
+r.set('viewBox',f'{-dx/unit} {458.4375-dy/unit} {1920/unit} {640/unit}')
+r.set('height','640')
+# The central group in the source was 20 px right of the composition centre.
+get('Центр-·-M8,-передача-і-швидкість').set('transform','translate(-23.4375 0)')
+# Keep a gap after three full-width digits without shifting the speed readout.
+get('km/h').set('transform','translate(24 0)')
 hide("Нижній-ряд-·-запас-ходу,-час-і-режими","Зелені-індикатори-·-ближнє-світло-й-габарити","DSC-·-контроль-стабілізації","OFF","Знак-LIMIT","LIMIT","shift-bars","driveD","dynamic-speed","dynamic-gear","zeroGlyph","parkGlyph","shift-lights","m-logo")
 hide(*['Vector_'+str(i) for i in [17,18,19,20,21,142,143,145,147,165,169]])
 for k in ['torque','kw','boost']:
@@ -67,14 +83,13 @@ guard=Image.new('L',base.size,255)
 draw=ImageDraw.Draw(guard)
 for x,y,x2,y2 in [(275,935,290,958),(289,1013,342,1038),(358,1073,380,1096),
                   (1981,948,2040,971),(1963,1012,2020,1035),(1923,1067,1966,1090)]:
- def px(x,y): return (round(x*1920/2250),round((y-435)*1920/2250)-20)
  draw.rectangle([px(x-2,y-1),px(x2+2,y2+1)],fill=5)
-guard=guard.filter(ImageFilter.GaussianBlur(3.2))
+guard=guard.filter(ImageFilter.GaussianBlur(3.2*zoom))
 coverage=ImageChops.subtract(whiteSides.convert('L'),blackSides.convert('L'))
 litSides=Image.composite(litSides,base,guard)
 litSides.putalpha(ImageChops.multiply(coverage,guard))
-out['fuelArc']=enc(litSides.crop((200,398,352,560)))
-out['oilArc']=enc(litSides.crop((1620,394,1770,560)))
+out['fuelArc']=sprite(litSides,(200,398,352,560))
+out['oilArc']=sprite(litSides,(1620,394,1770,560))
 for item in parts:item.set('display','none')
 oil.attrib.update(originalOil)
 parent.remove(high)
@@ -87,8 +102,8 @@ lit=render(svg())
 for side in ['left','right']:hide('rpm-fill-'+side)
 from PIL import ImageChops
 mask=ImageChops.subtract(lit.convert('L'),base.convert('L'))
-out['mask']=enc(mask.crop((560,89,1410,542)))
-out['face']=enc(base)
+out['mask']=sprite(mask,(560,89,1410,542))
+out['face']=enc(base)+[zoom,dx,dy]
 # Keep each indicator on the same optical centre as the logo.
 for stage in range(8):
  if not stage:
@@ -99,7 +114,7 @@ for stage in range(8):
    get(f'pair-{i}').attrib.update(fill='#ff1421' if stage==7 else '#ffb411' if i<stage else '#0d0c11',stroke='#df0b19' if stage==7 else '#ed9410' if i<stage else '#73101e' if i==6 else '#413a46')
   get('shift-center').attrib.update(fill='#ff1421' if stage==7 else '#09060a',stroke='#ff2430' if stage==7 else '#771021')
  node.attrib.update(display='inline',visibility='visible')
- out['shift'+str(stage)]=enc(render(svg()).crop((798,135,1202,203)))
+ out['shift'+str(stage)]=sprite(render(svg()),(778,135,1182,203))
  node.set('display','none')
 # Scale the exact paths from our working SVG demo, not system fonts.
 paths=json.loads((here/'digits.json').read_text())
@@ -113,6 +128,7 @@ paths.update({'-':{'bbox':[0,0,550,700],'d':'M20 285H530V410H20Z'},
 for k,g in paths.items():
  _,_,w,h=g['bbox']
  for key,sz,col in [('gear',81,'#fffbff'),('speed',53,'#fffbff'),('mode',51,'#bbbabe')]:
+  sz=round(sz*zoom)
   out[key+k]=glyph(g['d'],round(sz*w/h),sz,col,w,h)
 (here.parent/'apps/mtrack_oem/hud/mtrack.json').write_text(json.dumps(out,separators=(',',':')))
 base.save(here/'base-check.png')
