@@ -2,7 +2,7 @@
   "id": "mtrack_oem",
   "title": "M Track OEM+",
   "description": "Single instrument panel for iDrive 7. Metric units. Requires cluster-render. Experimental build for stationary evaluation.",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "vendor": "custom",
   "loggingId": "MTOP",
   "autostart": false,
@@ -73,6 +73,13 @@
       "type": "choice",
       "default": "auto",
       "options": [["auto", "Auto (GPU)"], ["cpu", "Compatibility"]]
+    },
+    {
+      "key": "rightPanel",
+      "label": "Right panel",
+      "type": "choice",
+      "default": "power",
+      "options": [["power", "Nm / kW"], ["bc", "BMW / BC (test)"]]
     },
     {
       "key": "bottomRow",

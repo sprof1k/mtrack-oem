@@ -54,11 +54,28 @@ get('Центр-·-M8,-передача-і-швидкість').set('transform',
 # Keep a gap after three full-width digits without shifting the speed readout.
 get('km/h').set('transform','translate(24 0)')
 hide("Нижній-ряд-·-запас-ходу,-час-і-режими","Зелені-індикатори-·-ближнє-світло-й-габарити","DSC-·-контроль-стабілізації","OFF","Знак-LIMIT","LIMIT","shift-bars","driveD","dynamic-speed","dynamic-gear","zeroGlyph","parkGlyph","shift-lights","m-logo")
-hide(*['Vector_'+str(i) for i in [17,18,19,20,21,142,143,145,147,165,169]])
+hide(*['Vector_'+str(i) for i in [17,18,19,20,21,142,143,145,147,165,168,169]])
 for k in ['torque','kw','boost']:
  hide('pin-'+k,'meter-'+k)
 for k in ['left','right']:
  hide('rpm-head-'+k,'rpm-fill-'+k)
+# Raise the midtones for daylight visibility, keeping the fade on the RPM side.
+for index in (13,19):
+ for stop,colour in zip(get(f'paint{index}_linear_20_1744'),('#191a22','#272831','#181922','#09090f')):
+  stop.set('stop-color',colour)
+# Keep BMW M's vector silhouettes. The silver reflection is baked only once.
+ns='{http://www.w3.org/2000/svg}'
+defs=ET.SubElement(r,ns+'defs')
+for i,path in enumerate(get('m-logo')):
+ grad=ET.SubElement(defs,ns+'linearGradient',id='metal'+str(i),x1='0%',x2='3%',y1='0%',y2='100%')
+ shades=[
+  ['#b5b9c4','#f6faff','#ffffff','#f6f9ff','#a8adb9','#dfe3eb','#fafcff'],
+  ['#1979b3','#43baff','#77d7ff','#50b8fc','#0066b1','#0886d6','#61c0ff'],
+  ['#172666','#365ab0','#7293ec','#3954b3','#172466','#233c98','#4a6aca'],
+  ['#9e0e19','#ff4231','#ff7b67','#ff3b2a','#ba1018','#ea2318','#ff5947']][i]
+ for y,shade in zip((0,.14,.32,.46,.6,.89,1),shades):
+  ET.SubElement(grad,ns+'stop',{'offset':str(y),'stop-color':shade})
+ path.set('fill',f'url(#metal{i})')
 base=render(svg())
 # Reuse the two OEM-style fuel gradients and the lower oil gradient.
 # Extend oil above 100 C along the inside of its outer contour.
@@ -75,20 +92,22 @@ parent=parents[oil]
 parent.insert(list(parent).index(oil)+1,high)
 parts=(fuelTop,fuelBottom,oil,high)
 for item in parts:item.set('display','inline')
-# The inner fuel rim shares the moving fill boundary. Only the outer
-# frame and its graduation marks belong on the permanent face.
-fuelRim=get('Vector_145')
-fuelRim.set('display','inline')
+# Clip both inner rims against the same angled tip as the fill, including
+# the part above the printed 100 C graduation.
+oilRim=get('Vector_168')
+oilRim.set('d','M2045 934C2056 945 2063 960 2059 979C2054 997 2044 1020 2033 1042'+oilRim.get('d')[len('M2033 1042'):])
+rims=(get('Vector_145'),oilRim)
+for rim in rims:rim.set('display','inline')
 litSides=render(svg())
 # A second pass stores coverage for the moving red tip underneath the printed ticks and labels.
 from PIL import ImageChops
 for item in parts:item.set('fill','white')
-fuelRim.set('stroke','white')
+for rim in rims:rim.set('stroke','white')
 whiteSides=render(svg())
 for item in parts:item.set('fill','black')
-fuelRim.set('stroke','black')
+for rim in rims:rim.set('stroke','black')
 blackSides=render(svg())
-fuelRim.set('display','none')
+for rim in rims:rim.set('display','none')
 # Keep enough contrast for the numerals even when the moving edge crosses them.
 from PIL import ImageDraw,ImageFilter
 guard=Image.new('L',base.size,255)
@@ -137,7 +156,7 @@ paths.update({'-':{'bbox':[0,0,550,700],'d':'M20 285H530V410H20Z'},
  'D':{'bbox':[0,0,802,700],'d':'M0 0H620Q802 0 802 119V581Q802 700 620 700H0ZM175 128V572H590Q630 572 630 537V162Q630 128 590 128Z'},
  'N':{'bbox':[0,0,890,700],'d':'M0 0H217L670 442V0H890V700H680L220 267V700H0Z'},
  'R':{'bbox':[0,0,890,700],'d':'M0 0H733Q865 0 865 90V330Q865 420 685 420L890 700H648L427 420H219V700H0ZM219 127V294H650V127Z'},
- 'S':paths['5'],
+ 'S':{'bbox':[0,0,810,700],'d':'M789 51V185Q683 138 418 138Q204 138 204 193V215Q204 248 277 256L626 295Q801 315 801 445V531Q801 700 393 700Q115 700 12 648V505Q146 561 396 561Q597 561 597 513V486Q597 450 521 441L174 402Q9 381 9 257V176Q9 0 415 0Q666 0 789 51Z'},
  'M':{'bbox':[0,0,1020,700],'d':'M0 0H228L510 400L792 0H1020V700H815V275L570 650H450L205 275V700H0Z'}})
 for k,g in paths.items():
  _,_,w,h=g['bbox']

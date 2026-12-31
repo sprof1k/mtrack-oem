@@ -51,8 +51,30 @@ function attach(c,track,visible) {
         if(!ref)throw Error('RPM effect rejected');
         c.bind(ref,'u_mask',asset);
         c.uniform(ref,'u_geometry',[h,track.glow,track.edge]);
-        function set(heads,bottoms){
-            const v=[heads[0]===null?-1:heads[0]-y,heads[1]===null?-1:heads[1]-y,bottoms[0]-y,bottoms[1]-y];
+        // With 20 Hz telemetry, traverse a small step in three display ticks.
+        // Never extrapolate past a reading or queue samples behind a stalled socket.
+        let target,from,current,start,previous;
+        function set(heads,bottoms,now,snap){
+            const next=heads[0]===null?-1:heads[0]-y;
+            const right=heads[1]===null?-1:heads[1]-y;
+            if(snap || !target || next<0 || target[0]<0 || now<previous || now-previous>64 ||
+                    Math.abs(next-current[0])>40){
+                target=current=[next,right];
+                from=null;
+            }else{
+                if(next!==target[0] || right!==target[1]){
+                    target=[next,right];
+                    from=current;
+                    start=now;
+                }
+                if(from){
+                    const t=Math.min(1,(now-start+16)/48);
+                    current=target.map((end,i)=>from[i]+(end-from[i])*t);
+                    if(t===1)from=null;
+                }
+            }
+            previous=now;
+            const v=[Math.round(current[0]),Math.round(current[1]),bottoms[0]-y,bottoms[1]-y];
             const key=v.join(',');
             if(key===last)return;
             c.uniform(ref,'u_tips',v);

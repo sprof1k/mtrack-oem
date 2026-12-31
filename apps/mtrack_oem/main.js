@@ -80,6 +80,7 @@ mgu.run({
             s.note='';
             if(wanted){
                 // Refresh the hidden frame first, never replay the last Sport reading.
+                s.track.resume=true;
                 s.track.draw(signals,s,s.since,false);
                 if(s.track.first)return stop('Off - frame rejected');
             }
@@ -181,7 +182,7 @@ mgu.run({
                     stop('Off - refused '+op+(reason?' '+reason:''));
                 });
                 c.on('disconnected',()=>{if(s===current)stop('Off - renderer disconnected');});
-                s.timer=setInterval(()=>paint(s),33);
+                s.timer=setInterval(()=>paint(s),16);
                 c.connect();
             }catch(err){ctx.log.error(String(err));stop('Off - startup error');}
         }

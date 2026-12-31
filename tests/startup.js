@@ -119,6 +119,10 @@ async function run(){
     assert.strictEqual(alpha(1420,664),0,'OEM gear');
     for(const x of [170,420,1250,1685]) assert.strictEqual(alpha(x,690),0,'BMW strip '+x);
     if(process.env.TEST_PARKED) require('fs').writeFileSync(process.env.TEST_PARKED,canvas);
+    press('SET_RIGHTPANEL',1);
+    await until(()=>alpha(1510,320)===0,'BMW widget cutout');
+    press('SET_RIGHTPANEL',0);
+    await until(()=>alpha(1510,320)===255,'power panel');
     press('START');press('SET_TANKLITRES',38);
     await sleep(100);
     assert.strictEqual(hu.settings.get('tankLitres'),78);

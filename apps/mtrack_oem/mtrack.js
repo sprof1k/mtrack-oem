@@ -297,19 +297,27 @@ class Track {
         const shift=a['shift'+count];
         spriteUpdate('shift',count,shift,()=>stamp(f,shift,shift[3],shift[4]));
         const val=finite(speed)&&speed>=0&&speed<999.5?String(Math.round(speed)):'--';
-        update('speed',val,810,row(396),300,size(67),()=>text(f,a,'speed',val,W/2,row(403)));
-        update('gear',gear+stage,960-size(141),row(260),size(282),size(101),()=>{
+        const snap=first||this.resume;
+        this.resume=false;
+        // Throttle just the expensive glyph uploads, never the live safety checks.
+        if(snap||!x.tach||now<this.speedAt||now-this.speedAt>=200||
+                val==='--'||val==='0'||this.prev.speed==='--'||this.prev.speed==='0'){
+            if(this.prev.speed!==val)this.speedAt=now;
+            update('speed',val,810,row(396),300,size(67),()=>text(f,a,'speed',val,W/2,row(403)));
+        }
+        const changedGear=this.prev.gear!==gear+stage;
+        update('gear',gear+stage,790,row(260),340,size(101),()=>{
             const paired=/^[1-9]$/.test(gear)&&/^[DSM]$/.test(stage);
             if(paired){
                 const digit=a['gear'+gear],mode=a['mode'+stage],gap=size(10);
-                const left=Math.round((W-digit[0]-gap-mode[0])/2);
+                const left=Math.round((W-digit[0])/2);
                 stamp(f,digit,left,row(270));
                 stamp(f,mode,left+digit[0]+gap,row(298));
             }else text(f,a,'gear',gear==='-'&&stage!=='-'?stage:gear,W/2,row(270));
         });
         const pos=finite(rpm)&&rpm>=35?tip(rpm):null;
         const tips=pos===null?[null,null]:[rpmY(pos),rpmY(pos*.984+15.2)];
-        if(x.tach) x.tach.set(tips,bottoms);
+        if(x.tach) x.tach.set(tips,bottoms,now,snap||changedGear||reds||sp.now||rpm>=sp.rpm);
         else for(let i=0;i<2;i++){
             const y=tips[i],bottom=bottoms[i];
             const b=this.rows[i];
@@ -322,9 +330,23 @@ class Track {
             update(name,level===null?null:Math.round(level*RAIL),X(left)-18,row(top)-12,size(203),size(24),()=>rail(f,X(left),row(top),level,name==='water'));
         };
         gauge('water',raw('coolant'),70,130,350,265);
-        gauge('boost',raw('boost'),0,3,350,373);
-        gauge('torque',torque,0,900,1434,265);
-        gauge('power',kw,0,500,1434,373);
+        // The stalk belongs to BMW. Expose the underlying widget only on request.
+        const bc=hud.setting('rightPanel')==='bc';
+        const switched=this.prev.bc!==bc;
+        if(switched||first){
+            delete this.prev.torque;
+            delete this.prev.power;
+            update('bc',bc,1432,166,304,292,()=>{
+                if(!bc)return;
+                for(let y=166;y<458;y++)f.fill(0,4*(y*W+1432),4*(y*W+1736));
+            });
+        }
+        const boost=raw('boost');
+        const refresh=snap||!x.tach||now<this.railsAt||now-this.railsAt>=96;
+        if(refresh)this.railsAt=now;
+        if(refresh||!finite(boost))gauge('boost',boost,0,3,350,373);
+        if(!bc&&(switched||refresh||!finite(torque)))gauge('torque',torque,0,900,1434,265);
+        if(!bc&&(switched||refresh||!finite(kw)))gauge('power',kw,0,500,1434,373);
         const fuel=raw('fuel'),oil=raw('oil');
         spriteUpdate('fuel',fuel,a.fuelArc,()=>sideGauge(f,a,fuel,false));
         spriteUpdate('oil',oil,a.oilArc,()=>sideGauge(f,a,finite(oil)?(oil-50)/100:null,true));

@@ -40,6 +40,12 @@ for(const rpm of [0,750,1200,2800,4100,4700,5400,5800,6300,6650,6700,7000,8000,7
  const rim=frame[(505*W+73)*4];
  if(v.fuel===null || v.fuel<0.67)assert(rim<40,'fuel rim above fill');
  if(v.fuel>0.9)assert(rim>210,'missing illuminated fuel rim');
+ // Points on either side of 100 C, including the originally fixed stroke.
+ for(const p of [[1815,590,80],[1852,510,130]]){
+  const red=frame[(p[1]*W+p[0])*4];
+  if(v.oil===null||v.oil<p[2]-10)assert(red<60,'rim above oil '+v.oil+' at '+p);
+  if(v.oil>p[2]+12)assert(red>205,'missing oil rim '+v.oil+' at '+p);
+ }
  const expected=Object.create(Track.prototype);
  Object.assign(expected,{art:track.art,rows:track.rows,frame:Buffer.from(original),prev:{},first:true});
  expected.draw(hud,{ref:1,c:{pixels:(id,rects,b)=>{if(!frame.equals(b)){
@@ -52,10 +58,10 @@ for(const rpm of [0,750,1200,2800,4100,4700,5400,5800,6300,6650,6700,7000,8000,7
  tests++;
 }
 // Keep the speed centred through the change from two to three digits.
-function brightSpan(x0,y0,x1,y1){
+function brightSpan(x0,y0,x1,y1,threshold){
  let left=x1,right=x0;
  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
-  if(frame[(y*W+x)*4]>135){left=Math.min(left,x);right=Math.max(right,x);}
+  if(frame[(y*W+x)*4]>(threshold||135)){left=Math.min(left,x);right=Math.max(right,x);}
  }
  assert(left<=right,'empty readout');
  return [left,right];
@@ -63,11 +69,21 @@ function brightSpan(x0,y0,x1,y1){
 for(const speed of [0,99,100,163,444,8]){
  Object.assign(v,{speed,gear:'4',stage:'D'});
  track.draw(hud,{ref:1,c:client},500,false);
- for(const span of [brightSpan(810,401,1110,480),brightSpan(798,245,1123,360)]){
+ for(const span of [brightSpan(810,401,1110,480),brightSpan(790,245,1130,360,220)]){
   assert(Math.abs(span[0]+span[1]-1919)<=3,'off centre '+speed+' '+span);
  }
  const unit=brightSpan(1110,401,1190,480);
  assert(unit[0]-brightSpan(810,401,1110,480)[1]>=14,'speed overlaps unit');
+}
+assert(!track.art.modeS[2].equals(track.art.mode5[2]),'S must be distinct from digit 5');
+for(const stage of ['P','N','R','D','S','M']){
+ for(const gear of ('DSM'.includes(stage)?'123456789':stage)){
+  Object.assign(v,{gear,stage});
+  track.draw(hud,{ref:1,c:client},500,false);
+  const span=brightSpan(790,245,1130,360,220);
+  assert(Math.abs(span[0]+span[1]-1919)<=3,'off centre '+gear+stage);
+  if(gear!==stage)assert(brightSpan(span[1]+6,275,1130,360)[0]>span[1]+6);
+ }
 }
 console.log('Centred gear, speed and unit clearance passed.');
 // The transparent area remains at native coordinates through every update.
@@ -119,6 +135,17 @@ settings.bottomRow='bmw';
 renderStrip(jan+60000);
 assert(frame.equals(stock),'BMW row must be restored exactly');
 console.log('G12 strip, clock, extreme values and transparent OEM message windows passed.');
+const priorTorque=v.torque;
+settings.rightPanel='bc';
+for(const torque of [420,800,0,null]){
+ v.torque=torque;
+ track.draw(hud,{ref:1,c:client},jan,false);
+ checkArea('BC',1432,166,1736,458,0);
+}
+v.torque=priorTorque;
+settings.rightPanel='power';
+track.draw(hud,{ref:1,c:client},jan,false);
+assert(frame.equals(stock),'BMW widget should restore original power panel');
 assert.strictEqual(full,1);
 assert(track.art.face[2].equals(original));
 console.log(tests+' frame comparisons passed. '+full+' full upload, mean patch '+Math.round(changed/(tests-1))+' bytes.');

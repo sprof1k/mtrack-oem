@@ -25,5 +25,5 @@ with tempfile.TemporaryDirectory(dir=os.environ.get('TEST_TMP')) as tmp:
         assert json.load(f.extractfile('package/package.json'))['name']==app['id']
     (p/'data').mkdir()
     (p/'data-sport').mkdir()
-    for name in ['frames','signals','startup','sport']:
+    for name in ['frames','motion','signals','startup','sport']:
         subprocess.run([node,'tests/'+name+'.js'],cwd=p,check=True,timeout=30)
