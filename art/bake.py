@@ -1,0 +1,119 @@
+"""Generate artwork for the Bimmer Lab software-image widget, not a web view."""
+from pathlib import Path
+import json,re,base64,zlib,io,sys,copy
+import xml.etree.ElementTree as ET
+from PIL import Image
+import resvg_py
+here=Path(__file__).resolve().parent
+ET.register_namespace('', 'http://www.w3.org/2000/svg')
+ET.register_namespace('xlink','http://www.w3.org/1999/xlink')
+def enc(im):
+ return [*im.size,base64.b64encode(zlib.compress(im.tobytes(),9)).decode()]
+def render(text):
+ return Image.open(io.BytesIO(resvg_py.svg_to_bytes(svg_string=text))).convert('RGBA')
+def glyph(d,w,h,fill='#fffaff',vw=None,vh=None):
+ return enc(render(f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {vw or w} {vh or h}"><path d="{d}" fill="{fill}" fill-rule="evenodd"/></svg>'))
+out={}
+r=ET.parse(here/'face.svg').getroot()
+def get(k):
+ return r.find(f'.//*[@id="{k}"]')
+def svg():
+ return ET.tostring(r,encoding='unicode')
+def hide(*keys):
+ for k in keys:
+  e=get(k)
+  assert e is not None,k
+  e.set("display","none")
+r.set('viewBox','0 458.4375 2250 750');r.set('height','640')
+hide("Нижній-ряд-·-запас-ходу,-час-і-режими","Зелені-індикатори-·-ближнє-світло-й-габарити","DSC-·-контроль-стабілізації","OFF","Знак-LIMIT","LIMIT","shift-bars","driveD","dynamic-speed","dynamic-gear","zeroGlyph","parkGlyph","shift-lights","m8-logo")
+hide(*['Vector_'+str(i) for i in [17,18,19,20,21,142,143,145,147,165,169]])
+for k in ['torque','kw','boost']:
+ hide('pin-'+k,'meter-'+k)
+for k in ['left','right']:
+ hide('rpm-head-'+k,'rpm-fill-'+k)
+base=render(svg())
+# Reuse the two OEM-style fuel gradients and the lower oil gradient.
+# Extend oil above 100 C along the inside of its outer contour.
+fuelTop,fuelBottom,oil=[get('Vector_'+str(i)) for i in (142,143,165)]
+originalOil=oil.attrib.copy()
+oil.set('d','M1994 1030L2033 1042C2023.33 1061.67 2011 1079 1995 1093C1987.67 1099.67 1978.33 1103 1967 1103H1935L1906 1094L1924 1055Z')
+high=copy.deepcopy(oil)
+high.attrib.update(id='oil-high',d='M1994 1030L2033 1042C2044 1020 2054 997 2059 979C2063 960 2056 945 2045 934L1981 925L1960 1020Z',fill='url(#oilShade)')
+gradient=copy.deepcopy(get('paint53_linear_20_1744'))
+gradient.attrib.update(id='oilShade',x1='2048',y1='1006',x2='1985',y2='987')
+parents={child:parent for parent in r.iter() for child in parent}
+parents[get('paint53_linear_20_1744')].append(gradient)
+parent=parents[oil]
+parent.insert(list(parent).index(oil)+1,high)
+parts=(fuelTop,fuelBottom,oil,high)
+for item in parts:item.set('display','inline')
+# The inner fuel rim shares the moving fill boundary. Only the outer
+# frame and its graduation marks belong on the permanent face.
+fuelRim=get('Vector_145')
+fuelRim.set('display','inline')
+litSides=render(svg())
+# A second pass stores coverage for the moving red tip underneath the printed ticks and labels.
+from PIL import ImageChops
+for item in parts:item.set('fill','white')
+fuelRim.set('stroke','white')
+whiteSides=render(svg())
+for item in parts:item.set('fill','black')
+fuelRim.set('stroke','black')
+blackSides=render(svg())
+fuelRim.set('display','none')
+# Keep enough contrast for the numerals even when the moving edge crosses them.
+from PIL import ImageDraw,ImageFilter
+guard=Image.new('L',base.size,255)
+draw=ImageDraw.Draw(guard)
+for x,y,x2,y2 in [(275,935,290,958),(289,1013,342,1038),(358,1073,380,1096),
+                  (1981,948,2040,971),(1963,1012,2020,1035),(1923,1067,1966,1090)]:
+ def px(x,y): return (round(x*1920/2250),round((y-435)*1920/2250)-20)
+ draw.rectangle([px(x-2,y-1),px(x2+2,y2+1)],fill=5)
+guard=guard.filter(ImageFilter.GaussianBlur(3.2))
+coverage=ImageChops.subtract(whiteSides.convert('L'),blackSides.convert('L'))
+litSides=Image.composite(litSides,base,guard)
+litSides.putalpha(ImageChops.multiply(coverage,guard))
+out['fuelArc']=enc(litSides.crop((200,398,352,560)))
+out['oilArc']=enc(litSides.crop((1620,394,1770,560)))
+for item in parts:item.set('display','none')
+oil.attrib.update(originalOil)
+parent.remove(high)
+
+# Original art with both illuminated blade interiors white. The difference
+# isolates the active pixels below the silver outlines, ticks and numerals.
+for side in ['left','right']:
+ get('rpm-fill-'+side).attrib.update(display='inline',y='573',height='520',fill='white')
+lit=render(svg())
+for side in ['left','right']:hide('rpm-fill-'+side)
+from PIL import ImageChops
+mask=ImageChops.subtract(lit.convert('L'),base.convert('L'))
+out['mask']=enc(mask.crop((560,89,1410,542)))
+out['face']=enc(base)
+# Keep each indicator on the same optical centre as the logo.
+for stage in range(8):
+ if not stage:
+  node=get('m8-logo')
+ else:
+  node=get('shift-lights')
+  for i in range(7):
+   get(f'pair-{i}').attrib.update(fill='#ff1421' if stage==7 else '#ffb411' if i<stage else '#0d0c11',stroke='#df0b19' if stage==7 else '#ed9410' if i<stage else '#73101e' if i==6 else '#413a46')
+  get('shift-center').attrib.update(fill='#ff1421' if stage==7 else '#09060a',stroke='#ff2430' if stage==7 else '#771021')
+ node.attrib.update(display='inline',visibility='visible')
+ out['shift'+str(stage)]=enc(render(svg()).crop((798,135,1202,203)))
+ node.set('display','none')
+# Scale the exact paths from our working SVG demo, not system fonts.
+paths=json.loads((here/'digits.json').read_text())
+paths.update({'-':{'bbox':[0,0,550,700],'d':'M20 285H530V410H20Z'},
+ 'P':{'bbox':[0,0,890,700],'d':'M0 4Q810 -9 872 64Q890 80 890 104V365Q890 448 249 448V700H0ZM235 130V330H647V141Q560 130 235 130Z'},
+ 'D':{'bbox':[0,0,802,700],'d':'M0 0H620Q802 0 802 119V581Q802 700 620 700H0ZM175 128V572H590Q630 572 630 537V162Q630 128 590 128Z'},
+ 'N':{'bbox':[0,0,890,700],'d':'M0 0H217L670 442V0H890V700H680L220 267V700H0Z'},
+ 'R':{'bbox':[0,0,890,700],'d':'M0 0H733Q865 0 865 90V330Q865 420 685 420L890 700H648L427 420H219V700H0ZM219 127V294H650V127Z'},
+ 'S':paths['5'],
+ 'M':{'bbox':[0,0,1020,700],'d':'M0 0H228L510 400L792 0H1020V700H815V275L570 650H450L205 275V700H0Z'}})
+for k,g in paths.items():
+ _,_,w,h=g['bbox']
+ for key,sz,col in [('gear',81,'#fffbff'),('speed',53,'#fffbff'),('mode',51,'#bbbabe')]:
+  out[key+k]=glyph(g['d'],round(sz*w/h),sz,col,w,h)
+(here.parent/'apps/mtrack_oem/hud/mtrack.json').write_text(json.dumps(out,separators=(',',':')))
+base.save(here/'base-check.png')
+print('mask',mask.getbbox(),'sprites',len(out))

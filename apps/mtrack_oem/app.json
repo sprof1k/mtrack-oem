@@ -1,0 +1,200 @@
+{
+  "id": "mtrack_oem",
+  "title": "M Track OEM+",
+  "description": "Single instrument panel for iDrive 7. Metric units. Requires cluster-render. Experimental build for stationary evaluation.",
+  "version": "0.1.0",
+  "vendor": "custom",
+  "loggingId": "MTOP",
+  "autostart": false,
+  "iconGlyph": "MT",
+  "signals": {
+    "de.bmw.infotainment.vehicle.CDS": {
+      "statusEngineSpeed2": "rs",
+      "statusEngineTemperature": "rs"
+    },
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "statusCarSpeed2": "rs"
+    },
+    "de.bmw.infotainment.drivingexcitement.FES": {
+      "statusSwitchDriveDynamicSport2": "rs",
+      "statusActualValueTorque2": "rs"
+    },
+    "de.bmw.infrastructure.VehicleInformation": {
+      "statusGearboxDrive": "s",
+      "DataPowerTrain2": "s"
+    },
+    "de.bmw.infotainment.KombiIF": {
+      "statusRangeTankStatus": "rs"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "title": "M Track OEM+",
+      "kind": "menu",
+      "settings": true,
+      "items": [
+        [
+          "text",
+          "STATUS",
+          "Off"
+        ],
+        [
+          "button",
+          "START",
+          "Enable M Track"
+        ],
+        [
+          "button",
+          "STOP",
+          "Turn off M Track"
+        ]
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "tankLitres",
+      "label": "Fuel tank capacity",
+      "type": "number",
+      "unit": "L",
+      "default": 65,
+      "steps": [
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100
+      ]
+    },
+    {
+      "key": "redline",
+      "type": "number",
+      "label": "Redline",
+      "unit": "rpm",
+      "default": 7000,
+      "steps": [
+        4000,
+        4100,
+        4200,
+        4300,
+        4400,
+        4500,
+        4600,
+        4700,
+        4800,
+        4900,
+        5000,
+        5100,
+        5200,
+        5300,
+        5400,
+        5500,
+        5600,
+        5700,
+        5800,
+        5900,
+        6000,
+        6100,
+        6200,
+        6300,
+        6400,
+        6500,
+        6600,
+        6700,
+        6800,
+        6900,
+        7000,
+        7100,
+        7200,
+        7300,
+        7400,
+        7500,
+        7600,
+        7700,
+        7800,
+        7900,
+        8000
+      ]
+    },
+    {
+      "key": "shiftBefore",
+      "type": "number",
+      "label": "Shift alert before redline",
+      "unit": "rpm",
+      "default": 300,
+      "steps": [
+        0,
+        100,
+        200,
+        300,
+        400,
+        500,
+        600,
+        700,
+        800,
+        900,
+        1000
+      ]
+    }
+  ],
+  "config": {
+    "target": "panel"
+  }
+}
