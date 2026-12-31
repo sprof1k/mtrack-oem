@@ -83,12 +83,42 @@ checkArea('dial left',235,640,716,655,255);
 checkArea('sign edge',490,640,577,669,255);
 checkArea('dial right',1170,640,1680,656,255);
 checkArea('oil trim',1710,640,1885,658,255);
-checkArea('door icon and native messages',716,640,1168,720,0);
+checkArea('left trim',716,640,730,648,255);
+checkArea('door icon and native messages',730,640,1168,720,0);
+checkArea('lower door icon',716,648,730,720,0);
 checkArea('belt',587,663,627,701,0);
 checkArea('range and time',80,660,484,720,0);
 checkArea('mode',1220,656,1380,720,0);
 checkArea('gear and temperature',1380,660,1840,720,0);
-console.log('G12 trim coverage and transparent OEM message windows passed.');
+// Custom strip patches must not leak even a single pixel into the
+// notification, belt or gear windows, or change the main dashboard.
+const stock=Buffer.from(frame);
+const settings={bottomRow:'track',clockZone:'2',redline:7000};
+hud.setting=k=>settings[k];
+const jan=Date.UTC(2026,0,15,11,4);
+function renderStrip(now){
+ track.draw(hud,{ref:1,c:client},now,false);
+ assert(frame.slice(0,640*W*4).equals(stock.slice(0,640*W*4)));
+ for(let y=640;y<H;y++){
+  for(const pair of [[550,1168],[1380,1460]]){
+   const p=4*(y*W+pair[0]),q=4*(y*W+pair[1]);
+   assert(frame.slice(p,q).equals(stock.slice(p,q)),'strip overlaps native area');
+  }
+ }
+}
+for(const tuple of [[613,7.5,'COMFORT+'],[0,0,'SPORT+'],[4094,-40,'COMFORT IND'],[21,3,'ECO PRO IND']]){
+ [v.rangeKm,v.outside,v.driveMode]=tuple;
+ renderStrip(jan);
+ for(const span of [[0,324],[324,550],[1168,1380],[1460,1920]])brightSpan(span[0],660,span[1],720);
+ assert.strictEqual(track.clock,'13:04');
+}
+settings.clockZone='3';
+renderStrip(jan+60000);
+assert.strictEqual(track.clock,'14:05');
+settings.bottomRow='bmw';
+renderStrip(jan+60000);
+assert(frame.equals(stock),'BMW row must be restored exactly');
+console.log('G12 strip, clock, extreme values and transparent OEM message windows passed.');
 assert.strictEqual(full,1);
 assert(track.art.face[2].equals(original));
 console.log(tests+' frame comparisons passed. '+full+' full upload, mean patch '+Math.round(changed/(tests-1))+' bytes.');

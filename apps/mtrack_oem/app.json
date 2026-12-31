@@ -2,7 +2,7 @@
   "id": "mtrack_oem",
   "title": "M Track OEM+",
   "description": "Single instrument panel for iDrive 7. Metric units. Requires cluster-render. Experimental build for stationary evaluation.",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "vendor": "custom",
   "loggingId": "MTOP",
   "autostart": false,
@@ -17,11 +17,16 @@
     },
     "de.bmw.infotainment.drivingexcitement.FES": {
       "statusSwitchDriveDynamicSport2": "rs",
-      "statusActualValueTorque2": "rs"
+      "statusActualValueTorque2": "rs",
+      "statusFESVehicleDynamicSwitchHMI": "rs"
     },
     "de.bmw.infrastructure.VehicleInformation": {
       "statusGearboxDrive": "s",
       "DataPowerTrain2": "s"
+    },
+    "de.bmw.infrastructure.EnvironmentalInformation": {
+      "ExteriorTemperature": "s",
+      "_optional": "The BMW temperature remains visible without this signal"
     },
     "de.bmw.infotainment.KombiIF": {
       "statusRangeTankStatus": "rs"
@@ -53,6 +58,20 @@
     }
   ],
   "settings": [
+    {
+      "key": "bottomRow",
+      "label": "Bottom row",
+      "type": "choice",
+      "default": "track",
+      "options": [["track", "M Track"], ["bmw", "BMW"]]
+    },
+    {
+      "key": "clockZone",
+      "label": "Clock",
+      "type": "choice",
+      "default": "kyiv",
+      "options": [["kyiv", "Kyiv (auto)"], ["bmw", "BMW clock"], ["2", "UTC +02:00"], ["3", "UTC +03:00"]]
+    },
     {
       "key": "tankLitres",
       "label": "Fuel tank capacity",

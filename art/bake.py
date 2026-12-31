@@ -130,6 +130,22 @@ for k,g in paths.items():
  for key,sz,col in [('gear',81,'#fffbff'),('speed',53,'#fffbff'),('mode',51,'#bbbabe')]:
   sz=round(sz*zoom)
   out[key+k]=glyph(g['d'],round(sz*w/h),sz,col,w,h)
+# Fixed-baseline glyphs for the lower strip. The car needs no font library.
+from PIL import ImageFont
+for name,points,chars,colour in [
+ ('stripNum',49,'0123456789.:+-','#fffbff'),
+ ('stripUnit',33,'km°C','#cfccd5'),
+ ('stripMode',32,'ABCDEFGHIJKLMNOPQRSTUVWXYZ+ ','#f5f3fc')]:
+ font=ImageFont.truetype(str(here/'BarlowSemiCondensed-SemiBold.ttf'),points)
+ for c in chars:
+  advance=round(font.getlength(c))
+  tile=Image.new('RGBA',(advance+6,56))
+  ImageDraw.Draw(tile).text((3,42),c,font=font,anchor='ls',fill=colour)
+  out[name+c]=enc(tile)+[advance]
+out['pump']=enc(render("""<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+ <path fill="#f7f6ff" fill-rule="evenodd" d="M2 35h2V6q0-3 3-3h13q3 0 3 3v29h2v3H2ZM7 7v11h13V7Z"/>
+ <path fill="none" stroke="#f7f6ff" stroke-width="3" d="M22 21h2q3 0 3 4v7q0 3 3 3t3-3V14l-6-7"/>
+ <path fill="#f7f6ff" d="M29 11h4v7h-4Z"/></svg>"""))
 (here.parent/'apps/mtrack_oem/hud/mtrack.json').write_text(json.dumps(out,separators=(',',':')))
 base.save(here/'base-check.png')
 print('mask',mask.getbbox(),'sprites',len(out))

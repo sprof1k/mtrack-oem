@@ -6,6 +6,21 @@ const SPEED = 'de.bmw.infotainment.vehicle.Vehicle2';
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
 const BOX = 'de.bmw.infrastructure.VehicleInformation';
 const TANK = 'de.bmw.infotainment.KombiIF';
+const ENV = 'de.bmw.infrastructure.EnvironmentalInformation';
+const MODES = [null, 'SPORT', 'SPORT+', 'SPORT IND', 'COMFORT', 'COMFORT+', 'COMFORT IND',
+    'ECO PRO', 'ECO PRO+', 'ECO PRO IND', 'ADAPTIVE'];
+const FES_INDEX = {
+    SPORT:1, SPORT_DYNAMIC:1, SPORT_STANDARD:1, SPORT_EXPERT:2, SPORT_PLUS:2, SPORT_INDIVIDUAL:3,
+    COMFORT:4, COMFORT_PLUS:5, COMFORT_INDIVIDUAL:6, ECO_PRO_EFFICIENT:7, ECO_PRO:7,
+    ECO_PRO_PLUS:8, ECO_PRO_INDIVIDUAL:9, ADAPTIVE:10
+};
+function drivingMode(raw) {
+    if (typeof raw === 'string') {
+        const name = raw.trim().toUpperCase();
+        raw = /^\d+$/.test(name) ? Number(name) : FES_INDEX[name];
+    }
+    return Number.isInteger(raw) && MODES[raw] || null;
+}
 
 function scale(n, invalid, factor, offset) {
     return Number.isInteger(n) && n >= 0 && n < invalid ? n * factor + offset : null;
@@ -35,6 +50,7 @@ class Live {
             statusCarSpeed2: v => put(SPEED, 'speed', scale(v && v.speedVehicleCentreOfGravity, 65535, 1/64, 0))
         }, 500);
         watch(FES, {
+            statusFESVehicleDynamicSwitchHMI: v => put(FES, 'driveMode', drivingMode(v && v.actualValueModeDrivingExperience)),
             statusActualValueTorque2: v => {
                 const tq = scale(v && v.actualValueTorqueCrankshaft, 4095, .5, -1023.5);
                 put(FES, 'torque', tq === null ? null : Math.max(0,tq));
@@ -42,8 +58,14 @@ class Live {
             statusSwitchDriveDynamicSport2: v => put(FES, 'boost', scale(v && v.displayBoostPressure, 255, .01, 0))
         }, 1000);
         watch(TANK, {
-            statusRangeTankStatus: v => put(TANK, 'fuel', scale(v && v.fluidLevelFuelTank, 255, 1, 0))
+            statusRangeTankStatus: v => {
+                put(TANK, 'fuel', scale(v && v.fluidLevelFuelTank, 255, 1, 0));
+                put(TANK, 'rangeKm', scale(v && v.range, 4095, 1, 0));
+            }
         }, 10000);
+        watch(ENV, {
+            ExteriorTemperature: v => put(ENV, 'outside', scale(v && v.temperatureExterior, 255, .5, -40))
+        });
         watch(BOX, {
             statusGearboxDrive: v => {
                 const stage = stageOf(v && v.statusActualStageDrive);
@@ -68,8 +90,8 @@ class Live {
         if (!v || v.value == null) return null;
         const sub = this.subs[v.source];
         if (!sub || sub.error || !sub.available) return null;
-        // Gear is a change-only notification. All other sources have getters.
-        const validMs = {speed:1600, rpm:1600, oil:5000, coolant:5000, torque:3000, boost:3000, fuel:30000};
+        // Gear and outside temperature are change notifications. Check their provider on every draw.
+        const validMs = {speed:1600, rpm:1600, oil:5000, coolant:5000, torque:3000, boost:3000, fuel:30000, rangeKm:30000, driveMode:5000};
         const age = Date.now() - v.time;
         if (age < 0 || age > (validMs[key] || Infinity)) return null;
         return key === 'fuel' ? Math.min(1, v.value / this.setting('tankLitres')) : v.value;

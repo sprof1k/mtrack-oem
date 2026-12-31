@@ -23,6 +23,7 @@ function panelFace(face) {
         }
     }
     cover(0, 716, 660);        // left arcs
+    cover(716, 730, 648);      // trim up to the left edge of the door icon
     cover(484, 582, 670);        // bottom of the cropped speed sign, before the belt light
     cover(1168, 1380, 656);    // above the two-line COMFORT PLUS label
     cover(1380, W, 660);       // above gear and ambient temperature
@@ -160,6 +161,91 @@ function sideGauge(dst,art,ratio,oil){
         }
     }
 }
+// The frame underneath is the native BMW strip mask. Invalid data restores
+// the original pixels for that cell on the next patch, including its alpha.
+let kyiv;
+function localClock(zone, now) {
+    const d = new Date(now);
+    if (!Number.isFinite(d.getTime()) || d.getUTCFullYear() < 2020) return null;
+    const pad = n => ('0'+n).slice(-2);
+    if (zone==='2' || zone==='3') {
+        return pad((d.getUTCHours()+Number(zone))%24)+':'+pad(d.getUTCMinutes());
+    }
+    if (zone!=='kyiv') return null;
+    if (kyiv===undefined) {
+        kyiv=null;
+        for (const name of ['Europe/Kyiv','Europe/Kiev']) {
+            try {
+                kyiv=new Intl.DateTimeFormat('en-GB',{timeZone:name,hour:'2-digit',minute:'2-digit',hour12:false});
+                break;
+            } catch (e) { /* A build without ICU keeps the native clock. */ }
+        }
+    }
+    if (!kyiv) return null;
+    try {
+        const s=kyiv.format(d).replace(/^24:/,'00:');
+        return /^[0-2][0-9]:[0-5][0-9]$/.test(s)?s:null;
+    } catch (e) { return null; }
+}
+function stripText(dst,art,centre,top,num,unit,mode,pump) {
+    const glyphs=[];
+    let width=0;
+    function add(kind,s) {
+        for (const c of s) {
+            const glyph=art[kind+c];
+            if (!glyph) throw Error('unknown strip glyph');
+            glyphs.push([glyph,width-3,0]);
+            width+=glyph[3];
+        }
+    }
+    if (pump) {
+        glyphs.push([art.pump,0,5]);
+        width+=art.pump[0]+7;
+    }
+    if (mode) add('stripMode',mode);
+    if (num) add('stripNum',num);
+    if (unit) { width+=6; add('stripUnit',unit); }
+    const left=Math.round(centre-width/2);
+    for (const g of glyphs) stamp(dst,g[0],left+g[1],top+g[2]);
+}
+function bottomRow(track,hud,now,update) {
+    const f=track.frame,a=track.art;
+    const custom=hud.setting('bottomRow')==='track';
+    const range=custom?hud._raw('rangeKm'):null, outside=custom?hud._raw('outside'):null;
+    const mode=custom?hud._raw('driveMode'):null;
+    const zone=custom?hud.setting('clockZone'):'bmw';
+    const minute=Math.floor(now/60000);
+    if (minute!==track.minute || zone!==track.zone) {
+        track.minute=minute; track.zone=zone; track.clock=localClock(zone,now);
+    }
+    const time=track.clock;
+    function cell(key,value,left,right,top,paint) {
+        update(key,value,left,top,right-left,H-top,()=>{
+            if (value==null) return;
+            for(let y=top;y<H;y++){
+                const p=(y*W+left)*4;
+                f.fill(OPAQUE,p,p+4*(right-left));
+            }
+            paint();
+        });
+    }
+    // Exclude the belt lamp, message window and x=1380..1459 gear window.
+    cell('distance',finite(range)?range:null,0,324,660,()=>{
+        stripText(f,a,179,661,String(range),'km',null,true);
+    });
+    cell('clock',time,324,550,660,()=>{
+        stripText(f,a,425,661,time);
+        for(let y=675;y<703;y++)ink(f,331,y,[76,76,87]);
+    });
+    cell('driveMode',mode,1168,1380,656,()=>{
+        stripText(f,a,1274,655,null,null,mode);
+    });
+    cell('outside',finite(outside)?outside:null,1460,W,660,()=>{
+        const temp=(outside>0?'+':'')+outside.toFixed(1);
+        stripText(f,a,1685,661,temp,'°C');
+    });
+}
+const OPAQUE=Buffer.from([0,0,0,255]);
 class Track {
     constructor(){
         this.art=load();this.frame=Buffer.from(this.art.face[2]);
@@ -213,6 +299,7 @@ class Track {
         const fuel=raw('fuel'),oil=raw('oil');
         spriteUpdate('fuel',fuel,a.fuelArc,()=>sideGauge(f,a,fuel,false));
         spriteUpdate('oil',oil,a.oilArc,()=>sideGauge(f,a,finite(oil)?(oil-50)/100:null,true));
+        bottomRow(this,hud,now,update);
         if(first){this.first=!x.c.pixels(x.ref,null,f);return;}
         if(!dirty.length)return;
         const patch=Buffer.allocUnsafe(dirty.reduce((n,r)=>n+r.w*r.h*4,0));

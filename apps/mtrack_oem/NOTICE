@@ -1,4 +1,7 @@
-M Track OEM+ 0.1.5
+M Track OEM+ 0.1.6
+Barlow Semi Condensed SemiBold, Copyright 2017 The Barlow Project Authors
+(https://github.com/jpt/barlow). SIL Open Font License 1.1, art/OFL-Barlow.txt.
+Range, outside temperature and FES mode signal mappings follow Bimmer Lab shared/hud.js.
 M mark: original paths from the BMW M website masthead. BMW trademarks belong to their respective owners.
 https://www.bmw-m.com/etc.clientlibs/settings/wcm/designs/bmwcom/base/resources/ci2020/img/logo-bmw-m.svg
 Based on https://github.com/bimmer-lab/apps (bfecc14c23053159a461fe39f8977fa9686d66bf).

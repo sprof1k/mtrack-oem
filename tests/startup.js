@@ -81,6 +81,9 @@ async function until(check,msg){
 }
 async function run(){
     await new Promise(resolve=>server.listen(pipe,resolve));
+    // A fixed local minute keeps the reference and the live frame reproducible.
+    const epoch=Date.UTC(2026,0,15,11,4,0),wall=Date.now,start=wall();
+    Date.now=()=>epoch+(wall()-start);
     const hu=headUnit(stage,{live:true,dataDir:path.resolve('data'),image:()=>Promise.resolve(),
         log:{info:()=>{},debug:()=>{},warn:console.warn,error:(...e)=>{failures++;console.error(...e);}}});
     hu.ui.text=async (key,value)=>{if(key==='STATUS')status=value;};
@@ -97,7 +100,11 @@ async function run(){
     assert(!sock && /standstill/.test(status));
     feed(0,750);
     hu.feed('de.bmw.infrastructure.VehicleInformation','statusGearboxDrive',{statusActualStageDrive:'P',statusActualGearDrive:'N_OR_P'});
-    hu.feed('de.bmw.infotainment.KombiIF','statusRangeTankStatus',{fluidLevelFuelTank:40});
+    hu.feed('de.bmw.infotainment.KombiIF','statusRangeTankStatus',{fluidLevelFuelTank:40,range:613});
+    const env='de.bmw.infrastructure.EnvironmentalInformation';
+    const fes='de.bmw.infotainment.drivingexcitement.FES';
+    hu.feed(env,'ExteriorTemperature',{temperatureExterior:95});
+    hu.feed(fes,'statusFESVehicleDynamicSwitchHMI',{actualValueModeDrivingExperience:'COMFORT_PLUS'});
     hu.feed('de.bmw.infotainment.vehicle.CDS','statusEngineTemperature',{temperatureEngineDrive:146,temperatureEngineOilDrive:153});
     press('START');
     await until(()=>frames===1 && /active/.test(status),'first frame');
@@ -107,6 +114,7 @@ async function run(){
     assert.strictEqual(alpha(950,650),0,'Check Control');
     assert.strictEqual(alpha(607,666),0,'seat belt');
     assert.strictEqual(alpha(1420,664),0,'OEM gear');
+    for(const x of [170,420,1250,1685]) assert.strictEqual(alpha(x,690),255,'custom strip '+x);
     if(process.env.TEST_PARKED) require('fs').writeFileSync(process.env.TEST_PARKED,canvas);
     press('START');press('SET_TANKLITRES',38);
     await sleep(100);
@@ -116,16 +124,31 @@ async function run(){
     hu.feed('de.bmw.infrastructure.VehicleInformation','statusGearboxDrive',{statusActualStageDrive:'D',statusActualGearDrive:'G4'});
     hu.feed('de.bmw.infotainment.drivingexcitement.FES','statusActualValueTorque2',{actualValueTorqueCrankshaft:2977});
     hu.feed('de.bmw.infotainment.drivingexcitement.FES','statusSwitchDriveDynamicSport2',{displayBoostPressure:130});
+    hu.feed(fes,'statusFESVehicleDynamicSwitchHMI',{actualValueModeDrivingExperience:2});
     const old=patches;
     feed(163,5700);
     await until(()=>patches>old,'incremental update');
     assert.strictEqual(layers,1);
     // Verify the raw samples and actual transmitted image against the reference scenario.
-    const data={speed:163,rpm:5700,torque:465,boost:1.3,fuel:40/65,coolant:98,oil:105};
+    const data={speed:163,rpm:5700,torque:465,boost:1.3,fuel:40/65,coolant:98,oil:105,rangeKm:613,outside:7.5,driveMode:'SPORT+'};
     const reference=new (require(path.join(stage,'source/javascript/mtrack')).Track)();
-    reference.draw({_raw:k=>data[k],_token:k=>k==='stage'?'D':'4',_shift:()=>({rpm:6700}),setting:()=>7000},
-        {ref:1,c:{pixels:(id,r,b)=>{assert(canvas.equals(b),'live frame mismatch');return true;}}},0,true);
+    reference.draw({_raw:k=>data[k],_token:k=>k==='stage'?'D':'4',_shift:()=>({rpm:6700}),setting:k=>hu.settings.get(k)},
+        {ref:1,c:{pixels:(id,r,b)=>{assert(canvas.equals(b),'live frame mismatch');return true;}}},epoch,true);
     if(process.env.TEST_FRAME) require('fs').writeFileSync(process.env.TEST_FRAME,canvas);
+    press('SET_BOTTOMROW',1);
+    await until(()=>alpha(420,690)===0,'native strip');
+    for(const x of [170,420,1250,1685]) assert.strictEqual(alpha(x,690),0);
+    press('SET_BOTTOMROW',0);
+    await until(()=>alpha(420,690)===255,'custom strip restored');
+    hu.feed(env,'ExteriorTemperature',{temperatureExterior:255});
+    hu.feed('de.bmw.infotainment.KombiIF','statusRangeTankStatus',{fluidLevelFuelTank:40,range:4095});
+    hu.feed(fes,'statusFESVehicleDynamicSwitchHMI',{actualValueModeDrivingExperience:63});
+    feed(0,750);
+    await until(()=>[170,1250,1685].every(x=>alpha(x,690)===0),'BMW per-cell fallback');
+    assert.strictEqual(alpha(420,690),255);
+    press('SET_CLOCKZONE',1);
+    await until(()=>alpha(420,690)===0,'native clock');
+    console.log('Live range, temperature, mode, time, strip control and signal loss passed.');
     press('STOP');
     await until(()=>closed===1 && status==='Off','manual stop');
     feed(0,800);press('START');
