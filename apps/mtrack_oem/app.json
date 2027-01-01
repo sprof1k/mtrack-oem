@@ -2,7 +2,7 @@
   "id": "mtrack_oem",
   "title": "M Track OEM+",
   "description": "M Track, Mode info and M Track ID8 for iDrive 7. Metric units. Requires cluster-render. Experimental build for stationary evaluation.",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "vendor": "custom",
   "loggingId": "MTOP",
   "autostart": true,
@@ -93,7 +93,7 @@
       "label": "On app start",
       "type": "choice",
       "default": "off",
-      "options": [["off", "Off"], ["follow", "Follow SPORT / SPORT+"]]
+      "options": [["off", "Off"], ["follow", "Follow SPORT / SPORT+"], ["always", "Always"]]
     },
     {
       "key": "tachometer",

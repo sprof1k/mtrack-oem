@@ -20,14 +20,15 @@ mgu.run({
     // The Store can start us before the menu exists. Without explicit
     // opt-in leave the BMW panel and vehicle signal providers alone.
     background(ctx){
-        return ctx.settings.get('startup')==='follow'?session(ctx):null;
+        const startup=ctx.settings.get('startup');
+        return startup==='follow'||startup==='always'?session(ctx,startup):null;
     },
     start(ctx){
         (ctx.background||session(ctx)).attach(ctx.ui);
     }
 });
 
-function session(ctx){
+function session(ctx,startup){
         const signals=new Live(ctx);
         let current=null,ui=null,last='Off',startupTimer=null;
         function status(text) {
@@ -246,10 +247,10 @@ function session(ctx){
             }catch(err){ctx.log.error(String(err));stop('Off - startup error');}
         }
         process.on('exit',()=>stop());
-        if(ctx.settings.get('startup')==='follow'){
+        if(startup){
             // Arm once per app start. After a fault or Stop, do not take
             // the panel back in this session without an explicit request.
-            waitForData(true);
+            waitForData(startup==='follow');
         }
         return {attach(screen){
             ui=screen;

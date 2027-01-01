@@ -39,6 +39,11 @@ with tempfile.TemporaryDirectory(dir=os.environ.get('TEST_TMP')) as tmp:
             header=control['cells']['HeaderText']
             assert en[header['value']]==item['label'] and label(header)!=item['label']
             rows=[label(row['ItemText']) for row in control['rows']]
+            if item['key']=='startup':
+                assert item['default']=='off'
+                assert [k for k,_ in item['options']]==['off','follow','always']
+                assert rows==['Вимкнено','Автоматично у SPORT / SPORT+','Завжди']
+                assert en[control['rows'][2]['ItemText']['value']]=='Always'
             if item['key']=='tripCar':
                 assert rows==['G12 LCI M Sport · Антихром','G20 M Sport','G30 LCI M Sport','Стандартне авто','X5 G05 M Sport']
             if item['key']=='tankLitres': assert '65 л' in rows
@@ -50,3 +55,6 @@ with tempfile.TemporaryDirectory(dir=os.environ.get('TEST_TMP')) as tmp:
     for name in ['garage','frames','motion','info','track8','signals','startup','sport','auto']:
         subprocess.run([node,'tests/'+name+'.js'],cwd=p,check=True,timeout=30)
     subprocess.run([node,'tests/auto.js','track8'],cwd=p,check=True,timeout=30)
+    for layout in ['track','info','track8']:
+        subprocess.run([node,'tests/auto.js',layout,'always'],cwd=p,check=True,timeout=15)
+    subprocess.run([node,'tests/auto.js','track','cancel'],cwd=p,check=True,timeout=15)

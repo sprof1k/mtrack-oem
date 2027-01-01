@@ -1,5 +1,5 @@
 'use strict';
-// Exercise the real background entry point with no RHMI screens.
+// Exercise background startup, including cancellation from a connected menu.
 const assert=require('assert'),path=require('path');
 const {headUnit}=require('../kit/tools/hu-stub');
 const stage=path.resolve('dist/mtrack_oem');
@@ -27,16 +27,50 @@ async function until(condition){
 }
 async function run(){
     const layout=process.argv[2]||'info';
-    const active=layout==='track8'?/M Track ID8 active/:/Mode info active/;
-    const hu=headUnit(stage,{live:true,noScreens:true,sets:{startup:'follow',layout},
+    const active=layout==='track8'?/M Track ID8 active/:layout==='track'?/M Track active/:/Mode info active/;
+    const cancel=process.argv[3]==='cancel';
+    const startup=cancel?'always':process.argv[3]||'follow';
+    const hu=headUnit(stage,{live:true,noScreens:!cancel,sets:{startup,layout},
       dataDir:path.resolve('data-auto'),log:{info:v=>{status=v;},debug(){},warn(){},error:e=>{errors++;console.error(e);}}});
     hu.start();
     await delay(240);
     assert.strictEqual(started,0);
+    const speed=kph=>hu.feed('de.bmw.infotainment.vehicle.Vehicle2','statusCarSpeed2',{speedVehicleCentreOfGravity:64*kph});
+    const rpm=value=>hu.feed('de.bmw.infotainment.vehicle.CDS','statusEngineSpeed2',{actualValueRPMEngineCrankshaft:4*value});
     function feed(mode){
-        hu.feed('de.bmw.infotainment.vehicle.Vehicle2','statusCarSpeed2',{speedVehicleCentreOfGravity:64*65});
-        hu.feed('de.bmw.infotainment.vehicle.CDS','statusEngineSpeed2',{actualValueRPMEngineCrankshaft:4*1800});
+        speed(65);
+        rpm(1800);
         hu.feed('de.bmw.infotainment.drivingexcitement.FES','statusFESVehicleDynamicSwitchHMI',{actualValueModeDrivingExperience:mode});
+    }
+    if(cancel){
+        hu.ui.comp('STOP').emit('action',{row:0});
+        await until(()=>status==='Off');
+        feed(4);await delay(460);
+        assert.strictEqual(started,0);
+        assert.strictEqual(hu.settings.get('startup'),'always');
+        assert.strictEqual(errors,0);
+        console.log('Stop cancels pending startup for this session.');
+        return;
+    }
+    if(startup==='always'){
+        // A lone sample and a stale pair must both leave the OEM panel alone.
+        speed(0);await delay(450);
+        rpm(820);await delay(240);
+        assert.strictEqual(started,0);
+        speed(0);rpm(820); // No FES or menu required.
+        await until(()=>active.test(status));
+        for(const mode of [4,1,2,7,63]){
+            feed(mode);await delay(80);
+            assert(active.test(status),status);
+            assert.strictEqual(closed,0);
+        }
+        rpm(65535/4);
+        await until(()=>closed===1);
+        feed(4);await delay(460);
+        assert.strictEqual(started,1);
+        assert.strictEqual(errors,0);
+        console.log(layout+' Always passed cold start, mode changes, missing FES, invalid RPM and no retry.');
+        return;
     }
     feed(4);await until(()=>/BMW - waiting/.test(status));
     feed(1);await until(()=>active.test(status));
