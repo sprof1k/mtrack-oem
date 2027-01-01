@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory(dir=os.environ.get('TEST_TMP')) as tmp:
     ids=list(p.glob(spec['apps']['path']+'/app.json'))
     assert len(ids)==1
     app=json.loads(ids[0].read_text())
-    assert app['id']=='mtrack_oem' and not app['autostart']
+    assert app['id']=='mtrack_oem' and app['autostart']
     sdk=p/'oap-sdk'
     sdk.mkdir()
     (sdk/'index.js').write_text("throw Error('Test only - no SDK');")
@@ -22,8 +22,10 @@ with tempfile.TemporaryDirectory(dir=os.environ.get('TEST_TMP')) as tmp:
         files=f.getnames()
         assert 'package/javascript/hud.pack' in files
         assert not any('cluster_themes' in k or '/layouts/' in k or '/sim.js' in k for k in files)
-        assert json.load(f.extractfile('package/package.json'))['name']==app['id']
+        pkg=json.load(f.extractfile('package/package.json'))
+        assert pkg['name']==app['id'] and pkg['mguAppStartType']=='autostart'
     (p/'data').mkdir()
     (p/'data-sport').mkdir()
-    for name in ['frames','motion','info','signals','startup','sport']:
+    (p/'data-auto').mkdir()
+    for name in ['frames','motion','info','signals','startup','sport','auto']:
         subprocess.run([node,'tests/'+name+'.js'],cwd=p,check=True,timeout=30)

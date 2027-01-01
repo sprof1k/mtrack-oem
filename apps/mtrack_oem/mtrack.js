@@ -79,6 +79,7 @@ function load(info){
     });
     if(!out.face||out.face[0]!==W||out.face[1]!==ART_H)throw Error('missing M Track art');
     if(!info&&(out.face[3]!==Z||out.face[4]!==DX||out.face[5]!==DY))throw Error('wrong artwork scale');
+    if(info&&(out.face[3]!==1||out.face[4]!==-20||out.face[5]!==-13))throw Error('Mode info scale mismatch');
     out.face=panelFace(out.face[2],info);
     return out;
 }

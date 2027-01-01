@@ -119,9 +119,9 @@ class Live {
         const rpm = this.setting('redline') - this.setting('shiftBefore');
         return {rpm, now: false};
     }
-    freshForSwitch() {
+    freshForSwitch(follow=true) {
         const now=Date.now();
-        return ['speed','rpm','driveMode'].every(k=>{
+        return (follow?['speed','rpm','driveMode']:['speed','rpm']).every(k=>{
             const sample=this.samples[k];
             return sample && now>=sample.time && now-sample.time<=(k==='driveMode'?1000:350);
         });

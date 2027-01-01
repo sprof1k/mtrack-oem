@@ -42,6 +42,34 @@ for(let i=0;i<speeds.length;i++){
  assert.strictEqual(head(speeds[i],true),head(i*1000,false));
  if(i)assert(head(speeds[i],true)<head(speeds[i-1],true));
 }
+// Approximate the more restrictive top edge of the two corners measured
+// on the G12. Enforce 20 px of clearance for both static and moving ink.
+const edge=[227,185,152,125,104,85,70,57,46,38,31,25,20];
+const face=track.art.face[2],rail=track.art.mask;
+for(let x=0;x<1920;x++){
+ const d=Math.min(x,1919-x,600),j=Math.min(11,Math.floor(d/50));
+ const roof=edge[j]+(edge[j+1]-edge[j])*(d/50-j);
+ for(let y=0;y<roof+20;y++){
+  const p=4*(1920*y+x);
+  if(Math.max(face[p],face[p+1],face[p+2])>55)assert.fail('bezel clips artwork '+x+','+y);
+  if(y>=rail[4]&&x>=rail[3]&&x<rail[3]+rail[0]){
+   assert.strictEqual(rail[2][(y-rail[4])*rail[0]+x-rail[3]],0);
+  }
+ }
+}
+for(const [x,y,w,h] of [[165,143,84,37],[1663,124,42,40],[312,83,72,32],[1433,86,174,33]]){
+ let pixels=0;
+ for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){
+  const p=4*(j*1920+i);
+  if(Math.max(face[p],face[p+2])>100)pixels++;
+ }
+ assert(pixels>180,'missing upper scale label at '+x);
+}
+assert.strictEqual(head(330,true),123);
+assert.strictEqual(head(8000,false),123);
+assert.strictEqual(head(150,true),323);
+assert.strictEqual(head(4000,false),383);
+console.log('G12 rounded corners, labels and upper tick positions passed.');
 draw(0);
 for(const pair of [[740,641],[721,649],[1180,680],[1420,667],[585,681],[412,695],[1650,690]]){
  assert.strictEqual(frame[(pair[1]*1920+pair[0])*4+3],0);

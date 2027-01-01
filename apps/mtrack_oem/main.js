@@ -17,14 +17,27 @@ function panelInfo(s) {
 }
 
 mgu.run({
-    start(ctx) {
+    // The Store can start us before the menu exists. Without explicit
+    // opt-in leave the BMW panel and vehicle signal providers alone.
+    background(ctx){
+        return ctx.settings.get('startup')==='follow'?session(ctx):null;
+    },
+    start(ctx){
+        (ctx.background||session(ctx)).attach(ctx.ui);
+    }
+});
+
+function session(ctx){
         const signals=new Live(ctx);
-        let current=null;
+        let current=null,ui=null,last='Off',startupTimer=null;
         function status(text) {
             ctx.log.info(text);
-            ctx.ui.text('STATUS', text.replace(/\s+/g,' ').slice(0,96));
+            last=text.replace(/\s+/g,' ').slice(0,96);
+            if(ui)ui.text('STATUS',last);
         }
         function stop(message) {
+            clearInterval(startupTimer);
+            startupTimer=null;
             const s=current;
             current=null;
             signals.active=false;
@@ -44,7 +57,8 @@ mgu.run({
         }
         function healthy(s) {
             if(!signals.valid())stop('Off - speed or RPM unavailable');
-            else if(!s.armed && !s.shown && signals._raw('speed')!==0)stop('Off - activate at standstill');
+            else if(!s.shown && s.visible && signals._raw('speed')>0 && !signals.freshForSwitch(s.follow))
+                stop('Off - stale start data');
             else if(s.follow && !signals._raw('driveMode'))stop('Off - drive mode unavailable');
             else if((!s.ref || s.visible && !s.shown) && Date.now()-s.since>=START_MS)
                 stop('Off - '+panelInfo(s));
@@ -91,7 +105,7 @@ mgu.run({
             s.c.set(s.ref,{visible:wanted});
             if(s.tach)s.c.set(s.tach.ref,{visible:wanted});
             if(!wanted)status('BMW - waiting for SPORT / SPORT+');
-            else status('Switching to M Track');
+            else status('Switching to '+(s.info?'Mode info':'M Track'));
         }
         function paint(s) {
             if(s!==current)return;
@@ -132,20 +146,38 @@ mgu.run({
                 }
             } catch(err){ctx.log.error(String(err));stop('Off - display error');}
         }
+        function waitForData(follow,timeout) {
+            clearInterval(startupTimer);
+            const deadline=timeout?Date.now()+timeout:Infinity;
+            status('BMW - waiting for live data');
+            signals.active=true;
+            startupTimer=setInterval(()=>{
+                if(Date.now()>=deadline)return stop('Off - stale start data');
+                if(signals.valid() && (!follow || signals._raw('driveMode')) && signals.freshForSwitch(follow))
+                    enable(follow);
+            },timeout?50:200);
+        }
         function enable(follow) {
-            if(current && current.follow===follow)return;
+            const info=signals.setting('layout')==='info';
+            const renderer=signals.setting('tachometer');
+            if(current&&current.follow===follow&&current.info===info&&current.renderer===renderer)return;
             if(!signals.valid())return stop('Off - waiting for speed and RPM. Try again');
-            if(signals._raw('speed')!==0){
-                if(!current)status('Off - activate at standstill');
+            if(follow&&!signals._raw('driveMode')){
+                if(!current)status('Off - drive mode unavailable');
                 return;
             }
-            if(follow && !signals._raw('driveMode'))return stop('Off - drive mode unavailable');
-            if(current)stop();
+            // Keep a running display until a replacement has current telemetry.
+            if(signals._raw('speed')>0&&!signals.freshForSwitch(follow)){
+                if(current)return status('Active - switch skipped, stale data');
+                // Idle polling runs every 500 ms. Wait briefly for a fresh
+                // pair of speed/RPM readings before acquiring the panel.
+                return waitForData(follow,1000);
+            }
+            if(current||startupTimer)stop();
             try{
-                const info=signals.setting('layout')==='info';
                 const c=new ClusterRender(ctx.spec.id),now=Date.now();
                 const Layout=info?require('./mode_info').Info:Track;
-                const s={c,info,track:new Layout(),since:now,ref:0,shown:false,follow,visible:true,
+                const s={c,info,renderer,track:new Layout(),since:now,ref:0,shown:false,follow,visible:true,
                     stats:now,samples:signals.rpmCount,updates:0,lastPaint:0};
                 current=s;
                 signals.active=true;
@@ -153,14 +185,13 @@ mgu.run({
                 c.on('ready',()=>{
                     if(s!==current||s.ref||!healthy(s))return;
                     try {
-                        s.armed=follow;
-                        s.visible=!follow || sport(signals._raw('driveMode'));
+                        s.visible=!follow || (sport(signals._raw('driveMode'))&&signals.freshForSwitch());
                         const opts={target:'panel',klass:'content',z:1,x:0,y:0,w:width,h:height,
                             iw:width,ih:height,visible:s.visible};
                         if(follow && c.preload)opts.preload=true;
                         s.ref=c.image(opts);
                         if(!s.ref)return stop('Off - layer unavailable');
-                        if(signals.setting('tachometer')==='auto'){
+                        if(renderer==='auto'){
                             try {s.tach=tachometer.attach(c,s.track,s.visible);}
                             catch(e){s.gpuReason='init: '+e.message;ctx.log.warn('GPU unavailable: '+e);}
                         }
@@ -201,10 +232,17 @@ mgu.run({
                 c.connect();
             }catch(err){ctx.log.error(String(err));stop('Off - startup error');}
         }
-        ctx.ui.onClick('START',()=>enable(false));
-        ctx.ui.onClick('FOLLOW',()=>enable(true));
-        ctx.ui.onClick('STOP',()=>stop('Off'));
         process.on('exit',()=>stop());
-        status('Off');
-    }
-});
+        if(ctx.settings.get('startup')==='follow'){
+            // Arm once per app start. After a fault or Stop, do not take
+            // the panel back in this session without an explicit request.
+            waitForData(true);
+        }
+        return {attach(screen){
+            ui=screen;
+            ui.onClick('START',()=>enable(false));
+            ui.onClick('FOLLOW',()=>enable(true));
+            ui.onClick('STOP',()=>stop('Off'));
+            ui.text('STATUS',last);
+        }};
+}

@@ -4,7 +4,7 @@ const speeds=[0,30,60,90,120,150,210,270,330];
 const ticks=[624,573,515,456,396,336,280,223,136];
 const clamp=v=>Math.min(1,Math.max(0,v));
 const valid=Number.isFinite;
-const pos=y=>Math.round(1.07*y-58);
+const pos=y=>Math.round(y-13);
 const ends=[pos(624),pos(624)];
 // Tick distances in the SVG are not uniform. Never use the held speed
 // digits for the continuously moving blue rail.
@@ -36,13 +36,13 @@ class Info extends Track{
         if(snap||now<this.speedAt||now-this.speedAt>=200||val==='--'||val==='0'||
                 this.prev.speed==='--'||this.prev.speed==='0'){
             if(this.prev.speed!==val)this.speedAt=now;
-            update('speed',val,325,268,324,76,()=>draw.text(f,a,'speed',val,487,271));
+            update('speed',val,366,292,304,70,()=>draw.text(f,a,'speed',val,518,294));
         }
-        update('gear',gear+stage,1415,284,242,80,()=>{
+        update('gear',gear+stage,1385,305,232,75,()=>{
             const symbol=gear==='-'&&stage!=='-'?stage:gear;
-            draw.text(f,a,'gear',symbol,1519,288);
+            draw.text(f,a,'gear',symbol,1482,310);
             if(/^[1-9]$/.test(gear)&&/^[DSM]$/.test(stage)){
-                draw.stamp(f,a['mode'+stage],1529+Math.round(a['gear'+gear][0]/2),318);
+                draw.stamp(f,a['mode'+stage],1491+Math.round(a['gear'+gear][0]/2),338);
             }
         });
         // Active portions of the segmented side meters retain the SVG cuts.
@@ -65,20 +65,20 @@ class Info extends Track{
         const kw=valid(torque)&&valid(rpm)?Math.max(0,torque)*rpm/9549:null;
         function row(i,value,ratio){
             if(i&&!due&&value!=='--')return;
-            const y=197+68*i;
-            update('infoLabel'+i,value,901,y-2,268,38,()=>{
-                let right=i?1103:1165;
+            const y=225+64*i;
+            update('infoLabel'+i,value,899,y-2,256,38,()=>{
+                let right=i?1094:1151;
                 for(let k=value.length-1;k>=0;k--){
                     const glyph=a['label'+value[k]]||a['label-'];
                     right-=glyph[0]-4;
                     draw.stamp(f,glyph,right-2,y-2);
                 }
             });
-            const count=Math.round(419*clamp(ratio));
-            update('level'+i,count,742,y+39,425,7,()=>{
+            const count=Math.round(392*clamp(ratio));
+            update('level'+i,count,756,y+36,398,7,()=>{
                 for(let j=0;j<7;j++)for(let k=0;k<count;k++){
-                    if(k%142>135)continue;
-                    draw.ink(f,746+k-Math.round(j*4/6),y+39+j,k<284?[201,214,230]:[244,16,42]);
+                    if(k%133>126)continue;
+                    draw.ink(f,760+k-Math.round(j*4/6),y+36+j,k<266?[201,214,230]:[244,16,42]);
                 }
             });
         }

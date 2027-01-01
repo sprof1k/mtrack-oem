@@ -99,8 +99,11 @@ async function run(){
     press('SET_TACHOMETER',1);
     press('START');await sleep(60);
     assert(!sock && /waiting/.test(status));
-    feed(90,2400);press('START');await sleep(70);
-    assert(!sock && /standstill/.test(status));
+    assert.strictEqual(hu.settings.get('startup'),'off');
+    feed(90,2400);await sleep(400);press('START');await sleep(70);
+    assert(!sock && /waiting for live data/.test(status));
+    await until(()=>/stale start/.test(status),'stale data timeout');
+    assert(!sock);
     feed(0,750);
     hu.feed('de.bmw.infrastructure.VehicleInformation','statusGearboxDrive',{statusActualStageDrive:'P',statusActualGearDrive:'N_OR_P'});
     hu.feed('de.bmw.infotainment.KombiIF','statusRangeTankStatus',{fluidLevelFuelTank:40,range:613});
@@ -190,9 +193,9 @@ async function run(){
     reply({ev:'layer',ref:layerRef,state:'suspended',reason:'exclusive'});
     await until(()=>/Off.*suspended.*exclusive/.test(status),'lost visible layer');
     await startHeld();
-    // The 33 ms guard can close the socket before a final reply is written.
-    feed(1,750);
-    await until(()=>/Off.*standstill/.test(status),'motion during activation');
+    // A moving vehicle needs current samples until acquisition completes.
+    feed(18,1300);
+    await until(()=>/Off.*stale start/.test(status),'stale data during acquisition');
     await startHeld();
     reply({ev:'error',op:'layer',ref:layerRef,reason:'pixel budget'});
     await until(()=>/Off.*refused layer pixel budget/.test(status),'refusal details');
@@ -212,7 +215,7 @@ async function run(){
         await until(()=>/Off.*waiting foreign busy/.test(status),'panel timeout');
     } finally { Date.now=realNow; }
     await until(()=>closed===layers,'all connections closed');
-    console.log('Delayed panel, loss, standstill, refusal, target diagnostics, cancel and timeout passed.');
+    console.log('Delayed panel, loss, stale start, refusal, target diagnostics, cancel and timeout passed.');
     assert.strictEqual(failures,0);
     console.log('HMI, signal gates, single layer, updates, settings, stop, stale data and renderer loss passed.');
     server.close();

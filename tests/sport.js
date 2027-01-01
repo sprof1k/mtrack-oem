@@ -53,9 +53,7 @@ async function run(){
     const oldDraw=Track.prototype.draw;
     Track.prototype.draw=function(h,s,t,f){live=h;return oldDraw.call(this,h,s,t,f);};
     await until(()=>status==='Off');
-    mode(4);rpm(800);speed(45);press('FOLLOW');
-    await until(()=>/standstill/.test(status));assert.strictEqual(opens,0);
-    speed(0);box('D');prog(0);press('FOLLOW');
+    mode(4);rpm(1800);speed(45);box('D');prog(0);press('FOLLOW');
     await until(()=>/BMW - waiting/.test(status));
     const layer=kind=>wire.controls.find(m=>m.op==='layer'&&m.kind===kind);
     const image=layer('image'),effect=layer('effect');
@@ -150,6 +148,36 @@ async function run(){
     assert(/Mode info active.*CPU.*no effect/.test(status),status);
     assert.strictEqual(wire.layers.size,1);
     press('STOP');await until(()=>closed===7);
+    // First activation, then a change of layout with the same activation mode.
+    setting('LAYOUT',0);await until(()=>hu.settings.get('layout')==='track');
+    silentEffect=false;
+    speed(90);rpm(2400);mode(4);press('START');
+    await until(()=>/M Track active/.test(status));
+    setting('LAYOUT',1);await until(()=>hu.settings.get('layout')==='info');
+    await wait(400);press('START');
+    await until(()=>/switch skipped/.test(status));
+    assert.strictEqual(closed,7);
+    speed(92);rpm(2500);press('START');
+    await until(()=>/Mode info active/.test(status));
+    assert.strictEqual(closed,8);
+    press('STOP');await until(()=>closed===9);
+    // Idle polling can leave a gap between valid and fresh samples.
+    const before=opens;
+    speed(70);rpm(1800);await wait(410);press('START');
+    await until(()=>/waiting for live data/.test(status));
+    assert.strictEqual(opens,before);
+    await until(()=>/Off - stale start/.test(status));
+    assert.strictEqual(opens,before);
+    speed(71);rpm(1800);await wait(410);press('START');
+    await until(()=>/waiting for live data/.test(status));
+    press('STOP');await until(()=>status==='Off');
+    speed(72);rpm(1800);await wait(410);
+    assert.strictEqual(opens,before);
+    press('START');await until(()=>/waiting for live data/.test(status));
+    speed(73);rpm(1850);
+    await until(()=>/Mode info active/.test(status));
+    assert.strictEqual(opens,before+1);
+    press('STOP');await until(()=>closed===10);
     assert.strictEqual(errors,0);
     console.log('SPORT, SPORT+, BMW fallback, D/S/M, GPU refusal and stop passed.');
 }
