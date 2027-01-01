@@ -7,6 +7,9 @@ const { Track, width, height } = require('./mtrack');
 const tachometer = require('./tach');
 
 const START_MS = 15000;
+const LOCK_MS = 120000;
+const slotLocked = (state,reason) => state==='locked' ||
+    (state==='waiting' && /\bslot locked\b/i.test(reason||''));
 const sport = mode => mode==='SPORT'||mode==='SPORT+';
 
 function panelInfo(s) {
@@ -51,8 +54,23 @@ function session(ctx,startup){
             }
             if(message)status(message);
         }
+        // A KOMBI warning may temporarily take a shown panel off screen.
+        // Keep our existing layers and let the renderer handle the lock.
+        function lockPanel(s) {
+            if(s.lockedAt==null)s.lockedAt=Date.now();
+            s.shown=false;
+            waiting(s);
+        }
+        function unlockPanel(s) {
+            if(s.lockedAt==null)return;
+            s.lockedAt=null;
+            s.since=Date.now();
+            s.note='';
+            s.track.resume=true;
+            s.lastPaint=0;
+        }
         function waiting(s) {
-            const note='Waiting - '+panelInfo(s);
+            const note=s.lockedAt!=null?'BMW - waiting for panel unlock':'Waiting - '+panelInfo(s);
             if(s.note!==note)status(note);
             s.note=note;
         }
@@ -61,13 +79,15 @@ function session(ctx,startup){
             else if(!s.shown && s.visible && signals._raw('speed')>0 && !signals.freshForSwitch(s.follow))
                 stop('Off - stale start data');
             else if(s.follow && !signals._raw('driveMode'))stop('Off - drive mode unavailable');
-            else if((!s.ref || s.visible && !s.shown) && Date.now()-s.since>=START_MS)
+            else if(s.lockedAt!=null && Date.now()-s.lockedAt>=LOCK_MS)
+                stop('Off - panel still locked');
+            else if((!s.ref || s.visible && !s.shown && s.lockedAt==null) && Date.now()-s.since>=START_MS)
                 stop('Off - '+panelInfo(s));
             else return true;
             return false;
         }
         function confirm(s) {
-            if(s.shown || !s.visible || !s.baseShown || (s.tach && !s.tachShown))return;
+            if(s.shown || s.lockedAt!=null || !s.visible || !s.baseShown || (s.tach && !s.tachShown))return;
             if(!healthy(s))return;
             s.shown=true;
             if(s.info){s.readyAt=Date.now();s.windowStart=Date.now();s.ticks=0;}
@@ -93,6 +113,7 @@ function session(ctx,startup){
         }
         function visible(s,wanted) {
             s.visible=wanted;
+            s.lockedAt=null;
             s.shown=s.baseShown=s.tachShown=false;
             s.since=Date.now();
             s.stats=s.since;
@@ -123,7 +144,7 @@ function session(ctx,startup){
                     }
                 }
                 if(!s.visible)return;
-                if((s.baseShown||s.page) && s.tach && !s.tachShown && now-s.since>(s.info?1500:7000))
+                if(s.lockedAt==null && (s.baseShown||s.page) && s.tach && !s.tachShown && now-s.since>(s.info?1500:7000))
                     return fallback(s,'no effect confirmation');
                 // A local callback/backpressure guard, not a measurement of panel FPS.
                 if(s.page && s.shown){
@@ -214,16 +235,28 @@ function session(ctx,startup){
                     if(s!==current||name!=='panel')return;
                     s.target={state,holder,reason};
                     if(state==='unavailable')return stop('Off - '+panelInfo(s));
+                    if(s.visible && s.ref && slotLocked(state,reason))return lockPanel(s);
+                    if(s.lockedAt!=null && state==='shown'){
+                        if(!healthy(s))return;
+                        unlockPanel(s);
+                        confirm(s);
+                    }
                     if(s.visible && !s.shown && state!=='shown')waiting(s);
                 });
                 c.on('layer',(ref,state,reason)=>{
                     if(s!==current)return;
                     const gpu=s.tach && ref===s.tach.ref;
                     if(ref!==s.ref && !gpu)return;
+                    if(s.visible && (slotLocked(state,reason) || (s.lockedAt!=null && state==='waiting'))){
+                        if(gpu)s.tachShown=false;else s.baseShown=false;
+                        return lockPanel(s);
+                    }
                     if(gpu && (state==='error'||(s.visible&&s.tachShown&&state!=='shown')))return fallback(s,'effect: '+(reason||state));
                     if(!s.visible && state!=='error')return;
                     s.layer=state;s.reason=reason;
                     if(state==='shown'){
+                        if(s.lockedAt!=null && !healthy(s))return;
+                        unlockPanel(s);
                         if(gpu)s.tachShown=true;else s.baseShown=true;
                         confirm(s);
                     }else if(!s.shown && ['waiting','stalled','suspended','hidden'].indexOf(state)>=0){

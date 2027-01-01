@@ -7,7 +7,8 @@ const uk=require(root+'../rhmiData/variantGroups/Common/texts/uk_UA.json');
 const en=require(root+'../rhmiData/variantGroups/Common/texts/en_GB.json');
 const hmi=new HmiText();
 let calls=0;
-for(const s of ['Off','M Track ID8 active - km/h - CPU','BMW - waiting for SPORT / SPORT+']){
+for(const s of ['Off','M Track ID8 active - km/h - CPU','BMW - waiting for SPORT / SPORT+',
+    'BMW - waiting for panel unlock','Off - panel still locked']){
     hmi.set({setValue(row,cell,value,type){
         calls++;
         assert.strictEqual(type,'StringId');
@@ -15,7 +16,7 @@ for(const s of ['Off','M Track ID8 active - km/h - CPU','BMW - waiting for SPORT
         assert(/[а-яієї]/i.test(uk[value]));
     }},'STATUS',0,'Text',s);
 }
-assert.strictEqual(calls,3);
+assert.strictEqual(calls,5);
 const stock=new Track8('trip').frame;
 const seen=new Set();
 for(const car of ['g12','g20','g30','g05']){

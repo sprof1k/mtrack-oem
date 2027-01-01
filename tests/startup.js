@@ -214,6 +214,35 @@ async function run(){
         feed(0,750);
         await until(()=>/Off.*waiting foreign busy/.test(status),'panel timeout');
     } finally { Date.now=realNow; }
+    // Lock on cold start lasts longer than normal panel acquisition.
+    const lock=()=>reply({ev:'target',target:'panel',state:'waiting',reason:'slot locked'});
+    const locked=()=>status==='BMW - waiting for panel unlock';
+    await startHeld();
+    lock();
+    reply({ev:'layer',ref:layerRef,state:'waiting',reason:'target waiting: slot locked'});
+    await until(locked,'BMW warning');
+    try {
+        Date.now=()=>realNow()+30000;
+        feed(0,800);
+        await sleep(100);
+        assert(locked(),status);
+        reply({ev:'target',target:'panel',state:'shown'});
+        reply({ev:'layer',ref:layerRef,state:'shown'});
+        await until(()=>/active/.test(status),'auto-resume after unlock');
+        lock();await until(locked,'second lock');
+        press('STOP');await until(()=>status==='Off','cancel during lock');
+    } finally { Date.now=realNow; }
+    await startHeld();
+    lock();await until(locked,'persistent lock');
+    try {
+        Date.now=()=>realNow()+90000;
+        feed(0,800);lock();await sleep(90);
+        assert(locked(),status);
+        Date.now=()=>realNow()+121000;
+        feed(0,800);
+        await until(()=>status==='Off - panel still locked','bounded lock wait');
+    } finally { Date.now=realNow; }
+    console.log('Cold slot lock, recovery, cancellation and bounded wait passed.');
     await until(()=>closed===layers,'all connections closed');
     console.log('Delayed panel, loss, stale start, refusal, target diagnostics, cancel and timeout passed.');
     assert.strictEqual(failures,0);

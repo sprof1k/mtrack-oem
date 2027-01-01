@@ -51,6 +51,8 @@
     "Off - no layer reply": "Вимкнено · Графічний шар не відповідає",
     "Off - check cluster-render": "Вимкнено · Перевірте cluster-render",
     "Off - unavailable": "Вимкнено · Панель недоступна",
+    "BMW - waiting for panel unlock": "BMW · Очікування розблокування панелі",
+    "Off - panel still locked": "Вимкнено · Панель досі заблокована BMW",
     "Waiting - no layer reply": "Очікування відповіді графічного шару",
     "Waiting - waiting": "Очікування панелі",
     "Waiting - suspended": "Очікування · Панель призупинено"

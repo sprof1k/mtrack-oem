@@ -6,15 +6,17 @@ const stage=path.resolve('dist/mtrack_oem');
 const client=require(path.join(stage,'source/javascript/cluster_render_client'));
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 let started=0,closed=0,errors=0,status='';
+let wire,holdFirstFrame=false;
 class Transport extends client.ClusterRender {
     _open(){
-        started++;
+        started++;wire=this;
         this.connected=true;
         this.sock={destroy:()=>closed++,write:b=>{
             if(b[4]===70)return true;
             const msg=JSON.parse(b.slice(5).toString());
-            if(msg.op==='layer'||msg.op==='set')setImmediate(()=>this._event({
-                ev:'layer',ref:msg.ref,state:msg.visible?'shown':'hidden'}));
+            if(msg.op==='layer'||msg.op==='set')setImmediate(()=>this._event(holdFirstFrame?
+                {ev:'layer',ref:msg.ref,state:'waiting',reason:'target waiting: slot locked'}:
+                {ev:'layer',ref:msg.ref,state:msg.visible?'shown':'hidden'}));
             return true;
         }};
         this._event({ev:'hello',backend:'id7',targets:'panel:1920x720',preload:1});
@@ -57,13 +59,48 @@ async function run(){
         speed(0);await delay(450);
         rpm(820);await delay(240);
         assert.strictEqual(started,0);
+        holdFirstFrame=layout==='track8';
         speed(0);rpm(820); // No FES or menu required.
-        await until(()=>active.test(status));
+        await until(()=>holdFirstFrame?status==='BMW - waiting for panel unlock':active.test(status));
+        const all=Array.from(wire.layers.keys());
+        const refs=all.filter(ref=>wire.layers.get(ref).kind!=='asset');
+        assert.strictEqual(refs.length,2);
+        const lock=ref=>wire._event({ev:'layer',ref,state:'waiting',reason:'target waiting: slot locked'});
+        const show=ref=>wire._event({ev:'layer',ref,state:'shown'});
+        const wall=Date.now;
+        try{
+            if(holdFirstFrame){
+                Date.now=()=>wall()+19000;
+                speed(0);rpm(850);
+                await delay(100);
+                assert.deepStrictEqual(Array.from(wire.layers.keys()),all);
+                holdFirstFrame=false;
+                for(const ref of refs)show(ref);
+                assert(active.test(status)&&/GPU/.test(status),status);
+                console.log('ID8 started on GPU after a 19 s slot lock before its first frame.');
+            }
+            // G12 can lock a shown layer without a separate target event.
+            for(const ref of refs)lock(ref);
+            assert.strictEqual(status,'BMW - waiting for panel unlock');
+            Date.now=()=>wall()+42000;
+            speed(0);rpm(900);
+            await delay(90);
+            assert.strictEqual(closed,0);
+            assert.deepStrictEqual(Array.from(wire.layers.keys()),all);
+            for(const ref of refs)show(ref);
+            assert(active.test(status),status);
+            assert(/GPU/.test(status),status);
+            // The opposite event order must also preserve the same layers.
+            for(const ref of refs.slice().reverse())lock(ref);
+            for(const ref of refs.slice().reverse())show(ref);
+            assert(active.test(status),status);
+        }finally{Date.now=wall;}
         for(const mode of [4,1,2,7,63]){
             feed(mode);await delay(80);
             assert(active.test(status),status);
             assert.strictEqual(closed,0);
         }
+        lock(refs[0]);
         rpm(65535/4);
         await until(()=>closed===1);
         feed(4);await delay(460);
