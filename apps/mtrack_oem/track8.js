@@ -53,7 +53,7 @@ class Track8 extends Track{
         super(page);
         // Only Trip needs a car. Bake it into this instance's background once,
         // leaving the original sedan intact if an optional sprite is missing.
-        if(page==='trip'&&['g12','g20','g30'].indexOf(car)>=0){
+        if(page==='trip'&&['g12','g20','g30','g05'].indexOf(car)>=0){
             try{
                 const sprite=require('./hud_data').json('car-'+car+'.json');
                 const rgba=require('zlib').inflateSync(Buffer.from(sprite.rgba,'base64'));

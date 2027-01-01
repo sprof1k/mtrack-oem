@@ -191,6 +191,7 @@ async function run(){
     assert.strictEqual(wire.layers.size,1);
     refuseMask=false;
     setting('TRIPCAR',2);await until(()=>hu.settings.get('tripCar')==='g30');
+    setting('TRIPCAR',4);await until(()=>hu.settings.get('tripCar')==='g05');
     start8();await until(gpu8);
     setting('TRACK8PAGE',1);await until(()=>hu.settings.get('track8Page')==='engine');
     start8();await until(gpu8);

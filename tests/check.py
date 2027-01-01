@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory(dir=os.environ.get('TEST_TMP')) as tmp:
             assert en[header['value']]==item['label'] and label(header)!=item['label']
             rows=[label(row['ItemText']) for row in control['rows']]
             if item['key']=='tripCar':
-                assert rows==['G12 LCI M Sport · Антихром','G20 M Sport','G30 LCI M Sport','Стандартне авто']
+                assert rows==['G12 LCI M Sport · Антихром','G20 M Sport','G30 LCI M Sport','Стандартне авто','X5 G05 M Sport']
             if item['key']=='tankLitres': assert '65 л' in rows
             if item['key']=='redline': assert '7000 об/хв' in rows
         print('UK and EN native menus, dropdowns, units and language fallback passed.')

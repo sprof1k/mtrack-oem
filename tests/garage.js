@@ -18,7 +18,7 @@ for(const s of ['Off','M Track ID8 active - km/h - CPU','BMW - waiting for SPORT
 assert.strictEqual(calls,3);
 const stock=new Track8('trip').frame;
 const seen=new Set();
-for(const car of ['g12','g20','g30']){
+for(const car of ['g12','g20','g30','g05']){
     const t=new Track8('trip',car);
     assert(t.frame.equals(t.art.face[2]));
     const rows=[];
@@ -34,7 +34,7 @@ for(const car of ['g12','g20','g30']){
     assert(!t.frame.equals(stock));
     seen.add(Buffer.concat(rows).toString('base64'));
 }
-assert.strictEqual(seen.size,3);
+assert.strictEqual(seen.size,4);
 assert(new Track8('trip','unknown').frame.equals(stock));
-assert(new Track8('engine','g30').frame.equals(new Track8('engine').frame));
-console.log('Native status IDs and three different Trip cars with unchanged surrounding pixels passed.');
+assert(new Track8('engine','g05').frame.equals(new Track8('engine').frame));
+console.log('Native status IDs and four different Trip cars with unchanged surrounding pixels passed.');

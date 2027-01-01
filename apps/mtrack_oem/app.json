@@ -2,7 +2,7 @@
   "id": "mtrack_oem",
   "title": "M Track OEM+",
   "description": "M Track, Mode info and M Track ID8 for iDrive 7. Metric units. Requires cluster-render. Experimental build for stationary evaluation.",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "vendor": "custom",
   "loggingId": "MTOP",
   "autostart": true,
@@ -86,7 +86,7 @@
       "label": "Trip car (next start)",
       "type": "choice",
       "default": "g12",
-      "options": [["g12", "G12 LCI M Sport Black"], ["g20", "G20 M Sport"], ["g30", "G30 LCI M Sport"], ["standard", "Standard"]]
+      "options": [["g12", "G12 LCI M Sport Black"], ["g20", "G20 M Sport"], ["g30", "G30 LCI M Sport"], ["standard", "Standard"], ["g05", "X5 G05 M Sport"]]
     },
     {
       "key": "startup",
