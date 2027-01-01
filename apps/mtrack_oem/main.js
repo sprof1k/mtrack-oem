@@ -69,8 +69,8 @@ function session(ctx){
             if(s.shown || !s.visible || !s.baseShown || (s.tach && !s.tachShown))return;
             if(!healthy(s))return;
             s.shown=true;
-            if(s.info){s.windowStart=Date.now();s.ticks=0;}
-            status((s.info?'Mode info':'M Track')+' active - km/h - '+(s.tach?'GPU':'CPU')+(s.follow?' - SPORT auto':'')+
+            if(s.info){s.readyAt=Date.now();s.windowStart=Date.now();s.ticks=0;}
+            status(s.name+' active - km/h - '+(s.tach?'GPU':'CPU')+(s.follow?' - SPORT auto':'')+
                 (s.info&&s.gpuReason?' / '+s.gpuReason:''));
         }
         function fallback(s,why) {
@@ -78,8 +78,10 @@ function session(ctx){
             s.gpuReason=why||'effect error';
             s.track.resume=true;
             ctx.log.warn('RPM effect unavailable, using pixels: '+why);
-            s.tach.drop();
+            const effect=s.tach;
             s.tach=null;
+            effect.drop();
+            s.since=Date.now();
             s.tachShown=false;
             s.shown=false;
             s.lastPaint=0;
@@ -105,7 +107,7 @@ function session(ctx){
             s.c.set(s.ref,{visible:wanted});
             if(s.tach)s.c.set(s.tach.ref,{visible:wanted});
             if(!wanted)status('BMW - waiting for SPORT / SPORT+');
-            else status('Switching to '+(s.info?'Mode info':'M Track'));
+            else status('Switching to '+s.name);
         }
         function paint(s) {
             if(s!==current)return;
@@ -120,10 +122,13 @@ function session(ctx){
                     }
                 }
                 if(!s.visible)return;
-                if(s.baseShown && s.tach && !s.tachShown && now-s.since>(s.info?1500:7000))
+                if((s.baseShown||s.page) && s.tach && !s.tachShown && now-s.since>(s.info?1500:7000))
                     return fallback(s,'no effect confirmation');
                 // A local callback/backpressure guard, not a measurement of panel FPS.
-                if(s.info&&s.shown){
+                if(s.page && s.shown){
+                    if(!s.c.blocked)s.readyAt=now;
+                    else if(now-s.readyAt>1500)return stop('Off - ID8 renderer stalled');
+                }else if(s.info&&s.shown){
                     if(!s.c.blocked)s.ticks++;
                     const elapsed=now-s.windowStart;
                     if(elapsed>=2000){
@@ -158,9 +163,11 @@ function session(ctx){
             },timeout?50:200);
         }
         function enable(follow) {
-            const info=signals.setting('layout')==='info';
+            const layout=signals.setting('layout');
+            const page=layout==='track8'?signals.setting('track8Page')||'trip':null;
+            const info=layout==='info'||!!page;
             const renderer=signals.setting('tachometer');
-            if(current&&current.follow===follow&&current.info===info&&current.renderer===renderer)return;
+            if(current&&current.follow===follow&&current.info===info&&current.page===page&&current.renderer===renderer)return;
             if(!signals.valid())return stop('Off - waiting for speed and RPM. Try again');
             if(follow&&!signals._raw('driveMode')){
                 if(!current)status('Off - drive mode unavailable');
@@ -176,8 +183,9 @@ function session(ctx){
             if(current||startupTimer)stop();
             try{
                 const c=new ClusterRender(ctx.spec.id),now=Date.now();
-                const Layout=info?require('./mode_info').Info:Track;
-                const s={c,info,renderer,track:new Layout(),since:now,ref:0,shown:false,follow,visible:true,
+                const Layout=page?require('./track8').Track8:info?require('./mode_info').Info:Track;
+                const name=page?'M Track ID8':info?'Mode info':'M Track';
+                const s={c,info,page,name,renderer,track:page?new Layout(page):new Layout(),since:now,ref:0,shown:false,follow,visible:true,
                     stats:now,samples:signals.rpmCount,updates:0,lastPaint:0};
                 current=s;
                 signals.active=true;
@@ -210,7 +218,7 @@ function session(ctx){
                     if(s!==current)return;
                     const gpu=s.tach && ref===s.tach.ref;
                     if(ref!==s.ref && !gpu)return;
-                    if(gpu && state==='error')return fallback(s,'effect: '+(reason||state));
+                    if(gpu && (state==='error'||(s.visible&&s.tachShown&&state!=='shown')))return fallback(s,'effect: '+(reason||state));
                     if(!s.visible && state!=='error')return;
                     s.layer=state;s.reason=reason;
                     if(state==='shown'){
@@ -223,7 +231,11 @@ function session(ctx){
                 });
                 c.on('refused',(op,ref,reason)=>{
                     if(s!==current)return;
-                    if(s.tach && (ref===s.tach.ref||ref===s.tach.asset))return fallback(s,op+': '+(reason||'refused'));
+                    // Older services can reject an unsupported operation without a layer id.
+                    const effectOp=['asset','effect','bind','uniform'].indexOf(op)>=0;
+                    if(!ref && effectOp && !s.tach)return;
+                    if(s.tach && (ref===s.tach.ref||ref===s.tach.asset||(!ref&&effectOp)))
+                        return fallback(s,op+': '+(reason||'refused'));
                     if(ref && ref!==s.ref && !c.layers.has(ref))return;
                     stop('Off - refused '+op+(reason?' '+reason:''));
                 });

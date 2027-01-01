@@ -71,15 +71,19 @@ function text(dst,art,kind,s,cx,y) {
     arr.forEach(a=>{stamp(dst,a,x,y);x+=a[0]+gap;});
 }
 function load(info){
-    const art=require('./hud_data').json(info?'info.json':'mtrack.json'),out={};
+    const track8=typeof info==='string';
+    const art=require('./hud_data').json(track8?'track8.json':info?'info.json':'mtrack.json'),out={};
     Object.keys(art).forEach(k=>{
+        if(track8 && ['trip','engine','setup','track'].indexOf(k)>=0 && k!==info)return;
         const a=art[k],bytes=zlib.inflateSync(Buffer.from(a[2],'base64'));
         if(bytes.length!==a[0]*a[1]*(k==='mask'?1:4))throw Error('invalid sprite '+k);
         out[k]=[a[0],a[1],bytes].concat(a.slice(3));
     });
+    if(track8)out.face=out[info];
     if(!out.face||out.face[0]!==W||out.face[1]!==ART_H)throw Error('missing M Track art');
     if(!info&&(out.face[3]!==Z||out.face[4]!==DX||out.face[5]!==DY))throw Error('wrong artwork scale');
-    if(info&&(out.face[3]!==1.025||out.face[4]!==-44.5||out.face[5]!==-29.25))throw Error('Mode info scale mismatch');
+    if(track8 && (out.face[3]!==1.93||out.face[4]!==960||out.face[5]!==637))throw Error("ID8 scale mismatch");
+    if(info&&!track8&&(out.face[3]!==1.025||out.face[4]!==-44.5||out.face[5]!==-29.25))throw Error('Mode info scale mismatch');
     out.face=panelFace(out.face[2],info);
     return out;
 }

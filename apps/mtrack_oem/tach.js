@@ -67,6 +67,26 @@ void main(){
     gl_FragColor=vec4(col/255.0,a*(dy<4.0?1.0:mix(1.0,0.80,min(t*5.0,1.0))));
 }`;
 
+// M Track ID8: one R8 mask. Keep the highlight short so the CPU path
+// can update only the moving end with exactly the same shading.
+const track8Fs=`
+precision mediump float;
+varying vec2 v_uv;
+uniform sampler2D u_mask;
+uniform vec4 u_tips;
+uniform vec3 u_geometry;
+void main(){
+    gl_FragColor=vec4(0.0);
+    float d=floor(v_uv.y*u_geometry.x)-u_tips.x;
+    if(u_tips.x<0.0 || d < -6.0)return;
+    float a=texture2D(u_mask,v_uv).r;
+    if(a<=0.0)return;
+    float t=clamp(d/clamp(u_tips.z-u_tips.x,1.0,64.0),0.0,1.0);
+    vec3 col=mix(vec3(255.,85.,89.),vec3(213.,16.,46.),t);
+    if(abs(d)<=6.0)col=abs(d)<=2.0?vec3(255.,248.,250.):vec3(9.,6.,12.);
+    gl_FragColor=vec4(col/255.0,a);
+}`;
+
 function motion(y){
     // With 20 Hz telemetry, traverse a small step in three display ticks.
     // Never extrapolate past a reading or queue samples behind a stalled socket.
@@ -108,7 +128,7 @@ function pack(mask,w,h){
 
 function attach(c,track,visible) {
     const [w,h,mask,x,y]=track.art.mask;
-    const base=track.art.face[2],coverage=track.info?pack(mask,w,h):Buffer.alloc(w*h);
+    const base=track.art.face[2],coverage=track.page?mask:track.info?pack(mask,w,h):Buffer.alloc(w*h);
     if(!track.info)for(const blade of track.rows)for(const r of blade.rows){
         for(let i=r.start;i<r.end;i++){
             const p=r.offset+i;
@@ -118,9 +138,9 @@ function attach(c,track,visible) {
     let asset=0,ref=0,last='',updates=0;
     const drop=()=>{if(ref)c.drop(ref);if(asset)c.drop(asset);};
     try {
-        asset=c.asset({target:'panel',format:'r8',sampling:'nearest',w:track.info?w/3:w,h});
+        asset=c.asset({target:'panel',format:'r8',sampling:'nearest',w:track.info&&!track.page?w/3:w,h});
         if(!asset||!c.pixels(asset,null,coverage))throw Error('RPM mask rejected');
-        ref=c.effect({target:'panel',klass:'content',z:2,x,y,w,h,visible,fs:track.info?infoFs:fs});
+        ref=c.effect({target:'panel',klass:'content',z:2,x,y,w,h,visible,fs:track.page?track8Fs:track.info?infoFs:fs});
         if(!ref)throw Error('RPM effect rejected');
         c.bind(ref,'u_mask',asset);
         c.uniform(ref,'u_geometry',[h,track.glow,track.edge]);

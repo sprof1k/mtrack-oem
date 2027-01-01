@@ -26,7 +26,9 @@ async function until(condition){
     throw Error('background timeout '+status);
 }
 async function run(){
-    const hu=headUnit(stage,{live:true,noScreens:true,sets:{startup:'follow',layout:'info'},
+    const layout=process.argv[2]||'info';
+    const active=layout==='track8'?/M Track ID8 active/:/Mode info active/;
+    const hu=headUnit(stage,{live:true,noScreens:true,sets:{startup:'follow',layout},
       dataDir:path.resolve('data-auto'),log:{info:v=>{status=v;},debug(){},warn(){},error:e=>{errors++;console.error(e);}}});
     hu.start();
     await delay(240);
@@ -37,13 +39,13 @@ async function run(){
         hu.feed('de.bmw.infotainment.drivingexcitement.FES','statusFESVehicleDynamicSwitchHMI',{actualValueModeDrivingExperience:mode});
     }
     feed(4);await until(()=>/BMW - waiting/.test(status));
-    feed(1);await until(()=>/Mode info active/.test(status));
+    feed(1);await until(()=>active.test(status));
     feed(7);await until(()=>/BMW - waiting/.test(status));
-    feed(2);await until(()=>/Mode info active/.test(status));
+    feed(2);await until(()=>active.test(status));
     feed(63);await until(()=>closed===1);
     feed(1);await delay(460);
     assert.strictEqual(started,1);
     assert.strictEqual(errors,0);
-    console.log('Background start, moving SPORT/SPORT+, return to BMW and no retry after loss passed.');
+    console.log(layout+' background start, moving SPORT/SPORT+, return to BMW and no retry after loss passed.');
 }
 run().then(()=>process.exit(0),e=>{console.error(e);process.exit(1);});

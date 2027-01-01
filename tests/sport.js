@@ -178,6 +178,56 @@ async function run(){
     await until(()=>/Mode info active/.test(status));
     assert.strictEqual(opens,before+1);
     press('STOP');await until(()=>closed===10);
+    // Third layout: both startup paths, active loss, late loss, silent
+    // renderer, different pages, drive-mode visibility and full shutdown.
+    setting('LAYOUT',2);await until(()=>hu.settings.get('layout')==='track8');
+    assert.strictEqual(hu.settings.get('track8Page'),'trip');
+    const start8=(action='START')=>{speed(0);rpm(850);mode(2);press(action);};
+    const cpu8=()=>/M Track ID8 active.*CPU/.test(status);
+    const gpu8=()=>/M Track ID8 active.*GPU/.test(status);
+    const stop8=async()=>{press('STOP');await until(()=>status==='Off');assert.strictEqual(wire.layers.size,0);};
+    refuseMask=true;start8();await until(cpu8);
+    assert.strictEqual(wire.layers.size,1);
+    refuseMask=false;
+    setting('TRACK8PAGE',1);await until(()=>hu.settings.get('track8Page')==='engine');
+    start8();await until(gpu8);
+    const originalNow=Date.now;
+    try{
+        Date.now=()=>originalNow()+21000;
+        speed(0);rpm(2200);mode(1);
+        wire._event({ev:'layer',ref:layer('effect').ref,state:'error',reason:'late compile error'});
+        await until(cpu8);
+        assert.strictEqual(wire.layers.size,1);
+        const n=wire.frames.length;
+        rpm(4300);await until(()=>wire.frames.length>n);
+        await stop8();
+    }finally{Date.now=originalNow;}
+    start8();await until(gpu8);
+    wire._event({ev:'error',op:'uniform',reason:'unsupported'});
+    await until(cpu8);
+    wire._event({ev:'error',op:'bind',reason:'unsupported'});
+    assert.strictEqual(wire.layers.size,1);
+    await stop8();
+    setting('TRACK8PAGE',2);await until(()=>hu.settings.get('track8Page')==='setup');
+    silentEffect=true;start8();
+    for(let i=0;i<23&&!cpu8();i++){rpm(850);speed(0);await wait(100);}
+    assert(cpu8()&&/no effect/.test(status),status);
+    await stop8();silentEffect=false;
+    setting('TRACK8PAGE',3);await until(()=>hu.settings.get('track8Page')==='track');
+    start8('FOLLOW');await until(gpu8);
+    mode(4);await until(()=>/BMW - waiting/.test(status));
+    mode(1);rpm(1700);speed(60);await until(gpu8);
+    wire._event({ev:'error',op:'bind',ref:layer('effect').ref,reason:'unsupported mask'});
+    await until(cpu8);assert.strictEqual(wire.layers.size,1);
+    mode(4);await until(()=>/BMW - waiting/.test(status));
+    await stop8();
+    setting('TACHOMETER',1);await until(()=>hu.settings.get('tachometer')==='cpu');
+    start8();await until(cpu8);
+    assert(!layer('effect')&&!layer('asset'));
+    setting('LAYOUT',0);await until(()=>hu.settings.get('layout')==='track');
+    start8();await until(()=>/M Track active/.test(status));
+    await stop8();
+    console.log('ID8 Trip, Engine, M data, TRACK, late GPU loss, timeout, manual CPU and SPORT passed.');
     assert.strictEqual(errors,0);
     console.log('SPORT, SPORT+, BMW fallback, D/S/M, GPU refusal and stop passed.');
 }

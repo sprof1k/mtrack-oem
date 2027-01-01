@@ -1,8 +1,8 @@
 {
   "id": "mtrack_oem",
   "title": "M Track OEM+",
-  "description": "M Track and Mode info for iDrive 7. Metric units. Requires cluster-render. Experimental build for stationary evaluation.",
-  "version": "0.1.13",
+  "description": "M Track, Mode info and M Track ID8 for iDrive 7. Metric units. Requires cluster-render. Experimental build for stationary evaluation.",
+  "version": "0.1.14",
   "vendor": "custom",
   "loggingId": "MTOP",
   "autostart": true,
@@ -72,7 +72,14 @@
       "label": "Cluster (next start)",
       "type": "choice",
       "default": "track",
-      "options": [["track", "M Track"], ["info", "Mode info (ID8)"]]
+      "options": [["track", "M Track"], ["info", "Mode info (ID8)"], ["track8", "M Track ID8"]]
+    },
+    {
+      "key": "track8Page",
+      "label": "M Track ID8 (next start)",
+      "type": "choice",
+      "default": "trip",
+      "options": [["trip", "Trip"], ["engine", "Engine"], ["setup", "M data"], ["track", "TRACK"]]
     },
     {
       "key": "startup",

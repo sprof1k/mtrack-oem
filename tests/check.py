@@ -27,5 +27,6 @@ with tempfile.TemporaryDirectory(dir=os.environ.get('TEST_TMP')) as tmp:
     (p/'data').mkdir()
     (p/'data-sport').mkdir()
     (p/'data-auto').mkdir()
-    for name in ['frames','motion','info','signals','startup','sport','auto']:
+    for name in ['frames','motion','info','track8','signals','startup','sport','auto']:
         subprocess.run([node,'tests/'+name+'.js'],cwd=p,check=True,timeout=30)
+    subprocess.run([node,'tests/auto.js','track8'],cwd=p,check=True,timeout=30)
