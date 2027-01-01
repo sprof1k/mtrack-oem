@@ -165,9 +165,10 @@ function session(ctx){
         function enable(follow) {
             const layout=signals.setting('layout');
             const page=layout==='track8'?signals.setting('track8Page')||'trip':null;
+            const car=page==='trip'?signals.setting('tripCar'):null;
             const info=layout==='info'||!!page;
             const renderer=signals.setting('tachometer');
-            if(current&&current.follow===follow&&current.info===info&&current.page===page&&current.renderer===renderer)return;
+            if(current&&current.follow===follow&&current.info===info&&current.page===page&&current.car===car&&current.renderer===renderer)return;
             if(!signals.valid())return stop('Off - waiting for speed and RPM. Try again');
             if(follow&&!signals._raw('driveMode')){
                 if(!current)status('Off - drive mode unavailable');
@@ -185,7 +186,7 @@ function session(ctx){
                 const c=new ClusterRender(ctx.spec.id),now=Date.now();
                 const Layout=page?require('./track8').Track8:info?require('./mode_info').Info:Track;
                 const name=page?'M Track ID8':info?'Mode info':'M Track';
-                const s={c,info,page,name,renderer,track:page?new Layout(page):new Layout(),since:now,ref:0,shown:false,follow,visible:true,
+                const s={c,info,page,car,name,renderer,track:page?new Layout(page,car):new Layout(),since:now,ref:0,shown:false,follow,visible:true,
                     stats:now,samples:signals.rpmCount,updates:0,lastPaint:0};
                 current=s;
                 signals.active=true;

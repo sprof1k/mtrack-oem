@@ -182,6 +182,7 @@ async function run(){
     // renderer, different pages, drive-mode visibility and full shutdown.
     setting('LAYOUT',2);await until(()=>hu.settings.get('layout')==='track8');
     assert.strictEqual(hu.settings.get('track8Page'),'trip');
+    assert.strictEqual(hu.settings.get('tripCar'),'g12');
     const start8=(action='START')=>{speed(0);rpm(850);mode(2);press(action);};
     const cpu8=()=>/M Track ID8 active.*CPU/.test(status);
     const gpu8=()=>/M Track ID8 active.*GPU/.test(status);
@@ -189,6 +190,8 @@ async function run(){
     refuseMask=true;start8();await until(cpu8);
     assert.strictEqual(wire.layers.size,1);
     refuseMask=false;
+    setting('TRIPCAR',2);await until(()=>hu.settings.get('tripCar')==='g30');
+    start8();await until(gpu8);
     setting('TRACK8PAGE',1);await until(()=>hu.settings.get('track8Page')==='engine');
     start8();await until(gpu8);
     const originalNow=Date.now;

@@ -48,9 +48,23 @@ function pixelRail(track){
 }
 
 class Track8 extends Track{
-    constructor(page){
+    constructor(page,car){
         if(['trip','engine','setup','track'].indexOf(page)<0)page='trip';
         super(page);
+        // Only Trip needs a car. Bake it into this instance's background once,
+        // leaving the original sedan intact if an optional sprite is missing.
+        if(page==='trip'&&['g12','g20','g30'].indexOf(car)>=0){
+            try{
+                const sprite=require('./hud_data').json('car-'+car+'.json');
+                const rgba=require('zlib').inflateSync(Buffer.from(sprite.rgba,'base64'));
+                const w=234,h=183;
+                if(rgba.length===w*h*4)for(let j=0;j<h;j++){
+                    const offset=4*((357+j)*W+276);
+                    rgba.copy(this.frame,offset,4*j*w,4*(j+1)*w);
+                    rgba.copy(this.art.face[2],offset,4*j*w,4*(j+1)*w);
+                }
+            }catch(e){ /* The original Trip artwork is already loaded. */ }
+        }
         this.page=page;
         this.km=0;
     }

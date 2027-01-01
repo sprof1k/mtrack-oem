@@ -24,9 +24,29 @@ with tempfile.TemporaryDirectory(dir=os.environ.get('TEST_TMP')) as tmp:
         assert not any('cluster_themes' in k or '/layouts/' in k or '/sim.js' in k for k in files)
         pkg=json.load(f.extractfile('package/package.json'))
         assert pkg['name']==app['id'] and pkg['mguAppStartType']=='autostart'
+        prefix='package/rhmiData/variantGroups/Common/texts/'
+        en,uk,de=[json.load(f.extractfile(prefix+tag+'.json')) for tag in ('en_GB','uk_UA','de_DE')]
+        assert en==de and en.keys()==uk.keys() and len(uk)<=1024
+        assert uk==json.loads((p/'dist/mtrack_oem/rhmiData/strings/uk_UA.json').read_bytes())
+        layout=json.load(f.extractfile('package/rhmiData/uiDescriptions/ID7/uiDescription.json'))
+        cells={c['name']:c for v in layout['containers'].values() for c in v['components'].values()}
+        def label(cell):
+            assert cell['type']=='StringId'
+            return uk[cell['value']]
+        assert label(cells['START']['rows'][0]['Text'])=='Увімкнути панель'
+        for item in app['settings']:
+            control=cells['SET_'+item['key'].upper()]
+            header=control['cells']['HeaderText']
+            assert en[header['value']]==item['label'] and label(header)!=item['label']
+            rows=[label(row['ItemText']) for row in control['rows']]
+            if item['key']=='tripCar':
+                assert rows==['G12 LCI M Sport · Антихром','G20 M Sport','G30 LCI M Sport','Стандартне авто']
+            if item['key']=='tankLitres': assert '65 л' in rows
+            if item['key']=='redline': assert '7000 об/хв' in rows
+        print('UK and EN native menus, dropdowns, units and language fallback passed.')
     (p/'data').mkdir()
     (p/'data-sport').mkdir()
     (p/'data-auto').mkdir()
-    for name in ['frames','motion','info','track8','signals','startup','sport','auto']:
+    for name in ['garage','frames','motion','info','track8','signals','startup','sport','auto']:
         subprocess.run([node,'tests/'+name+'.js'],cwd=p,check=True,timeout=30)
     subprocess.run([node,'tests/auto.js','track8'],cwd=p,check=True,timeout=30)

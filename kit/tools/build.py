@@ -500,6 +500,38 @@ def build_start_widget(spec, app_id, icon_src, out, pkg_out=None):
     return {'component': comp, 'layout': ui['containers']['500']['components'][str(WIDGET_COMPONENT_ID)]['cells']['Widget']['value']}
 
 
+def display_bundles(app_id, strings):
+    """Give RHMI the same StringIds for each display language, in one package."""
+    bundles = dict.fromkeys(LANGS, strings)
+    path = os.path.join(APPS, app_id, 'rhmi-uk.json')
+    if not os.path.exists(path):
+        return bundles, {}
+    with open(path, encoding='utf-8-sig') as file:
+        uk = json.load(file)
+    status = uk['status']
+    for layout in ('M Track', 'Mode info', 'M Track ID8'):
+        label = 'Дані режиму' if layout == 'Mode info' else layout
+        status['Switching to ' + layout] = 'Увімкнення · ' + label
+        for device in ('GPU', 'CPU'):
+            for auto in (False, True):
+                key = layout + ' active - km/h - ' + device + (' - SPORT auto' if auto else '')
+                status[key] = label + ' · Активно · км/год · ' + device + (' · SPORT авто' if auto else '')
+    ids = {}
+    for i, value in enumerate(status):
+        key = sid(app_id, 'STATUS_%03d' % i)
+        ids[value] = key
+        strings[key] = value
+    if len(strings) > 1024:
+        raise ValueError('Too many RHMI strings')
+    def translate(value):
+        for unit, translated in uk['units'].items():
+            if value.endswith(unit) and value[:-len(unit)].isdigit():
+                return value[:-len(unit)] + translated
+        return uk['labels'].get(value, status.get(value, value))
+    bundles['uk_UA'] = {k: translate(v) for k, v in strings.items()}
+    return bundles, ids
+
+
 def build(app_id, language='en'):
     spec = json.load(open(os.path.join(APPS, app_id, 'app.json'), encoding='utf-8'))
     spec = localize_spec(spec, language)
@@ -520,6 +552,8 @@ def build(app_id, language='en'):
     unicode_resources(uidesc, strings, language)
     for lang, tbl in spec.get('strings', {}).items():
         strings.update(tbl)
+
+    bundles, status_ids = display_bundles(app_id, strings)
 
     # --- source/ (the npm package) ---
     pkg = {
@@ -616,7 +650,7 @@ def build(app_id, language='en'):
     rt_spec = {k: spec.get(k) for k in ('id', 'title', 'version', 'screens', 'settings', 'config', 'startWidget')}
     rt_spec['stateIds'] = state_ids
     json.dump(rt_spec, open(os.path.join(src, 'javascript', 'kit', 'app-spec.json'), 'w', encoding='utf-8', newline='\n'), indent=1)
-    locale = {'language': language, 'strings': load_locale(language)}
+    locale = {'language': language, 'strings': load_locale(language), 'statusIds': status_ids}
     if credit(language):
         locale['credit'] = credit(language)['corner']
     json.dump(locale, open(os.path.join(src, 'javascript', 'kit', 'locale.json'), 'w', encoding='utf-8', newline='\n'), ensure_ascii=False)
@@ -652,7 +686,7 @@ def build(app_id, language='en'):
     open(os.path.join(pr, 'uiDescriptions', 'ID7', 'application.xml'), 'w', encoding='utf-8', newline='\n').write(xml)
     json.dump(uidesc, open(os.path.join(pr, 'uiDescriptions', 'ID7', 'uiDescription.json'), 'w', encoding='utf-8', newline='\n'), indent=1)
     for lang in LANGS:
-        json.dump(strings, open(os.path.join(pr, 'variantGroups', 'Common', 'texts', lang + '.json'), 'w', encoding='utf-8', newline='\n'), ensure_ascii=False)
+        json.dump(bundles[lang], open(os.path.join(pr, 'variantGroups', 'Common', 'texts', lang + '.json'), 'w', encoding='utf-8', newline='\n'), ensure_ascii=False)
     make_icon(spec, os.path.join(pr, 'variantGroups', 'Common', 'images', icon))
 
     ir = os.path.join(stage, 'rhmiData')
@@ -669,7 +703,7 @@ def build(app_id, language='en'):
     open(os.path.join(ir, 'uiDescription', 'application.xml'), 'w', encoding='utf-8', newline='\n').write(xml)
     json.dump(uidesc, open(os.path.join(ir, 'uiDescription', 'uiDescription.json'), 'w', encoding='utf-8', newline='\n'), indent=1)
     for lang in LANGS:
-        json.dump(strings, open(os.path.join(ir, 'strings', lang + '.json'), 'w', encoding='utf-8', newline='\n'), ensure_ascii=False)
+        json.dump(bundles[lang], open(os.path.join(ir, 'strings', lang + '.json'), 'w', encoding='utf-8', newline='\n'), ensure_ascii=False)
     shutil.copy(os.path.join(pr, 'variantGroups', 'Common', 'images', icon), os.path.join(ir, 'resources', icon))
     if spec.get('startWidget'):
         info = build_start_widget(spec, app_id, os.path.join(ir, 'resources', icon), os.path.join(stage, 'rhmiDataStartWidget'),
