@@ -93,14 +93,16 @@
       <g id="blue-geometry">
         <g clip-path="url(#leftClip)">
           <path d="M40 473H429V700H40Z" fill="url(#blueField)" />
-          <path d="M340 473L212 700M298 547L362 660M298 547H385M115 474H427" stroke="#80b8ef" opacity=".39" fill="none" stroke-width=".85" />
+          <path d="M340 473L212 700M298.273 547H385M115 474H427" stroke="#80b8ef" opacity=".39" fill="none" stroke-width=".85" />
           <path d="M45 604H150L205 700H40Z" fill="#183f70" opacity=".18" />
         </g>
         <path d="M338 467L346 453H374" stroke="#68cef6" fill="none" stroke-width="2.6" />
-        <path d="M430 474H581L599 508L586 531H398Z" fill="url(#sky)" />
-        <path d="M352 603H544L488 700H299Z" fill="url(#floor)" />
+        <path d="M430 474H581L599 508L586 531H397.357Z" fill="url(#sky)" />
+        <path d="M356.123 603H544L488 700H300.573Z" fill="url(#floor)" />
         <path d="M601 512L636 573L570 689Q565 700 555 700H492Z" fill="url(#innerBlue)" />
-        <path d="M564 474L596 530M597 532L627 585M582 548H622M374 700L430 603M352 604L383 683M519 700L531 680H575" fill="none" stroke="#73afea" stroke-width=".8" opacity=".42" />
+        <clipPath id="seamClip"><path d="M116 473H425L295 700H110Q99 700 94 691L45 607Q43 603 46 598ZM356.123 603H544L488 700H300.573ZM430 474H581L599 508L586 531H397.357ZM601 512L636 573L570 689Q565 700 555 700H492Z"/></clipPath>
+        <path id="diagonal-seam" clip-path="url(#seamClip)" d="M298.273 547L380.302 689.085M564 474L627.5 586" fill="none" stroke="#78b3ed" stroke-width=".82" opacity=".41"/>
+        <path d="M582 548H622M374 700L430 603M519 700L531 680H575" fill="none" stroke="#73afea" stroke-width=".8" opacity=".42" />
         <path d="M430 475H580L598 508M601 513L635 573" stroke="#75bffc" stroke-width=".9" fill="none" opacity=".36" />
         <path d="M375 706L381 715Q384 721 395 721H431" fill="none" stroke="#4ab9ee" stroke-width="3" />
         <path d="M384 725H490L379 737Z" fill="url(#cyanGlow)" />
