@@ -79,7 +79,7 @@ function load(info){
     });
     if(!out.face||out.face[0]!==W||out.face[1]!==ART_H)throw Error('missing M Track art');
     if(!info&&(out.face[3]!==Z||out.face[4]!==DX||out.face[5]!==DY))throw Error('wrong artwork scale');
-    if(info&&(out.face[3]!==1||out.face[4]!==-20||out.face[5]!==-13))throw Error('Mode info scale mismatch');
+    if(info&&(out.face[3]!==1.025||out.face[4]!==-44.5||out.face[5]!==-29.25))throw Error('Mode info scale mismatch');
     out.face=panelFace(out.face[2],info);
     return out;
 }
@@ -98,6 +98,14 @@ function makeRows(sprite,right){
     }
     return {rows,left,width:last-left,top:y0,bottom:y0+h};
 }
+// Outer edge of the two mirrored blades in 980 x 576 mask coordinates.
+// Used only for lighting. The SVG mask still defines all visible edges.
+function outerEdge(y){
+    const t=Math.abs(y-288);
+    if(t<=64)return 52+.00293*t*t;
+    const d=t-64;
+    return 64+d*(y<288 ? .49+.0012*d : .30+.00023*d);
+}
 function blade(dst,art,rows,top,bottom){
     if(!finite(top))return;
     const mask=art.mask[2],base=art.face[2];
@@ -109,13 +117,27 @@ function blade(dst,art,rows,top,bottom){
             const t=clamp(dy/Math.max(1,bottom-top));
             color=t<.34?rgb([177,176,187],[163,161,174],t/.34):rgb([163,161,174],[70,69,82],(t-.34)/.66);
         }else if(dy>=-EDGE) color=[248,13,30];
-        else {color=[224,0,25];amount=.67*Math.pow((dy+GLOW)/(GLOW-EDGE),1.45);}
+        else {color=[247,2,24];amount=Math.pow((dy+GLOW)/(GLOW-EDGE),1.45);}
+        const glow=dy < -EDGE;
+        const edge=glow?outerEdge(r.y-art.mask[4]):0;
+        const dotY=glow?(Math.abs(dy+EDGE)%9)-5:0;
         for(let x=r.start;x<r.end;x++){
             const p=(r.y*W+x)*4,m=mask[r.offset+x];
             if(!m)continue;
             // White-minus-background coverage keeps the original bright tick edges.
-            const a=amount*Math.min(1,m/Math.max(1,255-base[p+1]));
-            for(let k=0;k<3;k++)dst[p+k]=Math.round(base[p+k]+(color[k]-base[p+k])*a);
+            let a=amount*Math.min(1,m/Math.max(1,255-base[p+1]));
+            let point=0;
+            if(glow){
+                const u=Math.min(x-art.mask[3],art.mask[3]+art.mask[0]-1-x);
+                const outer=clamp(1-(u-edge)/46);
+                const dotX=u%9-4;
+                point=clamp(1-.36*(dotX*dotX+dotY*dotY))*(.28+.72*outer);
+                a*=Math.min(1,.31+.62*outer+point*.84);
+            }
+            for(let k=0;k<3;k++){
+                const lit=color[k]+point*(k===0?8:k===1?74:48);
+                dst[p+k]=Math.round(base[p+k]+(lit-base[p+k])*a);
+            }
         }
     });
 }

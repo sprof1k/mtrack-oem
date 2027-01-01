@@ -4,7 +4,7 @@ const speeds=[0,30,60,90,120,150,210,270,330];
 const ticks=[624,573,515,456,396,336,280,223,136];
 const clamp=v=>Math.min(1,Math.max(0,v));
 const valid=Number.isFinite;
-const pos=y=>Math.round(y-13);
+const pos=y=>Math.round(1.025*y-29.25);
 const ends=[pos(624),pos(624)];
 // Tick distances in the SVG are not uniform. Never use the held speed
 // digits for the continuously moving blue rail.
@@ -36,19 +36,19 @@ class Info extends Track{
         if(snap||now<this.speedAt||now-this.speedAt>=200||val==='--'||val==='0'||
                 this.prev.speed==='--'||this.prev.speed==='0'){
             if(this.prev.speed!==val)this.speedAt=now;
-            update('speed',val,366,292,304,70,()=>draw.text(f,a,'speed',val,518,294));
+            update('speed',val,349,284,316,71,()=>draw.text(f,a,'speed',val,507,286));
         }
-        update('gear',gear+stage,1385,305,232,75,()=>{
+        update('gear',gear+stage,1394,298,238,78,()=>{
             const symbol=gear==='-'&&stage!=='-'?stage:gear;
-            draw.text(f,a,'gear',symbol,1482,310);
+            draw.text(f,a,'gear',symbol,1495,302);
             if(/^[1-9]$/.test(gear)&&/^[DSM]$/.test(stage)){
-                draw.stamp(f,a['mode'+stage],1491+Math.round(a['gear'+gear][0]/2),338);
+                draw.stamp(f,a['mode'+stage],1504+Math.round(a['gear'+gear][0]/2),331);
             }
         });
         // Active portions of the segmented side meters retain the SVG cuts.
         const side=(key,v)=>{
             const tile=a[key],w=tile[0],h=tile[1],l=tile[3],top=tile[4];
-            const n=valid(v)?pos(625-178*clamp(v)):top+h;
+            const n=valid(v)&&v>0?pos(625-178*clamp(v)):top+h;
             update(key,n,l,top,w,h,()=>{
                 for(let y=n;y<top+h;y++){
                     const offset=(y-top)*w*4;
@@ -65,20 +65,20 @@ class Info extends Track{
         const kw=valid(torque)&&valid(rpm)?Math.max(0,torque)*rpm/9549:null;
         function row(i,value,ratio){
             if(i&&!due&&value!=='--')return;
-            const y=225+64*i;
-            update('infoLabel'+i,value,899,y-2,256,38,()=>{
-                let right=i?1094:1151;
+            const y=215+65*i;
+            update('infoLabel'+i,value,892,y-2,266,38,()=>{
+                let right=i?1097:1156;
                 for(let k=value.length-1;k>=0;k--){
                     const glyph=a['label'+value[k]]||a['label-'];
                     right-=glyph[0]-4;
                     draw.stamp(f,glyph,right-2,y-2);
                 }
             });
-            const count=Math.round(392*clamp(ratio));
-            update('level'+i,count,756,y+36,398,7,()=>{
+            const count=Math.round(402*clamp(ratio));
+            update('level'+i,count,751,y+37,407,7,()=>{
                 for(let j=0;j<7;j++)for(let k=0;k<count;k++){
-                    if(k%133>126)continue;
-                    draw.ink(f,760+k-Math.round(j*4/6),y+36+j,k<266?[201,214,230]:[244,16,42]);
+                    if(k%136>129)continue;
+                    draw.ink(f,755+k-Math.round(j*4/6),y+37+j,k<272?[201,214,230]:[244,16,42]);
                 }
             });
         }

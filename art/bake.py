@@ -59,9 +59,9 @@ for k in ['torque','kw','boost']:
  hide('pin-'+k,'meter-'+k)
 for k in ['left','right']:
  hide('rpm-head-'+k,'rpm-fill-'+k)
-# Raise the midtones for daylight visibility, keeping the fade on the RPM side.
+# Retain some daylight lift over the M8 reference without washing out the rim.
 for index in (13,19):
- for stop,colour in zip(get(f'paint{index}_linear_20_1744'),('#191a22','#272831','#181922','#09090f')):
+ for stop,colour in zip(get(f'paint{index}_linear_20_1744'),('#14151c','#1f2028','#13141b','#07070c')):
   stop.set('stop-color',colour)
 # Match the reference's local rim contrast against the lighter side panels.
 # Retain the original 1.65 unit stroke, offsets and transparent inboard end.

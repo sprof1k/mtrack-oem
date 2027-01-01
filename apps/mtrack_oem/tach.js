@@ -27,8 +27,19 @@ void main() {
     } else if (dy >= -u_geometry.z) {
         col = vec3(248.0,13.0,30.0);
     } else {
-        col = vec3(224.0,0.0,25.0);
-        a *= 0.67*pow(max(0.0,(dy+u_geometry.y)/(u_geometry.y-u_geometry.z)),1.45);
+        // As in mtrack.blade: light falls off toward the inside of the
+        // blade. The 9 px dot grid follows the tip under the printed ticks.
+        float u = floor(min(v_uv.x,1.0-v_uv.x)*980.0);
+        float t = abs(y-288.0);
+        float d = t-64.0;
+        float edge = t<=64.0 ? 52.0+0.00293*t*t :
+            64.0+d*(y<288.0 ? 0.49+0.0012*d : 0.30+0.00023*d);
+        float outer = clamp(1.0-(u-edge)/46.0,0.0,1.0);
+        vec2 delta = mod(vec2(u,-dy-u_geometry.z),9.0)-vec2(4.0,5.0);
+        float point = clamp(1.0-0.36*dot(delta,delta),0.0,1.0)*(0.28+0.72*outer);
+        col = vec3(247.0,2.0,24.0)+point*vec3(8.0,74.0,48.0);
+        a *= min(1.0,0.31+0.62*outer+point*0.84)
+             *pow(max(0.0,(dy+u_geometry.y)/(u_geometry.y-u_geometry.z)),1.45);
     }
     gl_FragColor = vec4(col/255.0, a);
 }`;

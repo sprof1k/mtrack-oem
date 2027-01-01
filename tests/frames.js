@@ -36,6 +36,17 @@ for(const rpm of [0,750,1200,2800,4100,4700,5400,5800,6300,6650,6700,7000,8000,7
   }
   assert(bright.length>40 && bright[0]>=915 && bright[bright.length-1]<=1004);
  }
+ if(rpm===750){
+  // Mirrored dots under the tick marks, fading above the red band.
+  for(const [x,y] of [[606,546],[1325,544]]){
+   const red=(dx,dy)=>frame[4*((y+dy)*W+x+dx)];
+   for(const dy of [0,-9,-18]){
+    assert(red(0,dy)>red(2,dy)+38 && red(0,dy)>red(-2,dy)+38);
+    assert(red(0,dy)>red(0,dy-9));
+   }
+   assert(red(0,9)>235 && Math.abs(red(0,9)-red(2,9))<3);
+  }
+ }
  // Inner fuel rim at the 3/4 tick must disappear as the tank drains.
  const rim=frame[(505*W+73)*4];
  if(v.fuel===null || v.fuel<0.67)assert(rim<40,'fuel rim above fill');
@@ -95,7 +106,8 @@ for(const [x,y,dx,dy] of [[363,111,0,1],[142,271,1,0],[279,536,0,-1],
   return (frame[p]+frame[p+1]+frame[p+2])/3;
  };
  const delta=Math.max(light(-1),light(0),light(1),light(2))-light(6);
- assert(delta>=25&&delta<=42,'side outline contrast '+x+','+y+' = '+delta);
+ assert(light(6)>=22 && light(6)<=36,'side fill '+x+','+y);
+ assert(delta>=34&&delta<=46,'side outline contrast '+x+','+y+' = '+delta);
 }
 // The transparent area remains at native coordinates through every update.
 function checkArea(name,x0,y0,x1,y1,opacity){
