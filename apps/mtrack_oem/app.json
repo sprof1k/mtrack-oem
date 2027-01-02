@@ -2,7 +2,7 @@
   "id": "mtrack_oem",
   "title": "M Track OEM+",
   "description": "M Track, Mode info and M Track ID8 for iDrive 7. Metric units. Requires cluster-render. Experimental build for stationary evaluation.",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "vendor": "custom",
   "loggingId": "MTOP",
   "autostart": true,
@@ -33,7 +33,12 @@
       "_optional": "The BMW temperature remains visible without this signal"
     },
     "de.bmw.infotainment.KombiIF": {
-      "statusRangeTankStatus": "rs"
+      "statusRangeTankStatus": "rs",
+      "statusMenuCCMessage": "rs"
+    },
+    "de.bmw.body.Light": {
+      "_optional": "BC button on the indicator stalk",
+      "IndicatorSteeringColumn": "s"
     }
   },
   "screens": [
@@ -62,6 +67,11 @@
           "button",
           "STOP",
           "Turn off cluster"
+        ],
+        [
+          "button",
+          "NEXTBC",
+          "Next readings (BC)"
         ]
       ]
     }
@@ -103,11 +113,32 @@
       "options": [["auto", "Auto (GPU)"], ["cpu", "Compatibility"]]
     },
     {
+      "key": "clusterLanguage",
+      "label": "Cluster language (next start)",
+      "type": "choice",
+      "default": "en",
+      "options": [["en", "English"], ["uk", "Українська"]]
+    },
+    {
+      "key": "bcButton",
+      "label": "BC button",
+      "type": "choice",
+      "default": "cycle",
+      "options": [["cycle", "Change readings"], ["off", "Off"]]
+    },
+    {
+      "key": "timing",
+      "label": "Renderer statistics",
+      "type": "choice",
+      "default": "off",
+      "options": [["off", "Off"], ["on", "Show in menu"]]
+    },
+    {
       "key": "rightPanel",
       "label": "Right panel",
       "type": "choice",
       "default": "power",
-      "options": [["power", "Nm / kW"], ["bc", "BMW / BC (test)"]]
+      "options": [["power", "Nm / kW"], ["bc", "BMW window (test)"]]
     },
     {
       "key": "bottomRow",

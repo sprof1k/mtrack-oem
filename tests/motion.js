@@ -4,6 +4,8 @@ const assert=require('assert');
 const {Track}=require('../dist/mtrack_oem/source/javascript/mtrack');
 const {attach}=require('../dist/mtrack_oem/source/javascript/tach');
 const track=new Track(),values={rpm:1000,speed:30,torque:210,boost:1};
+const mask=track.art.mask[2];
+for(let k=0;k<mask.length;k++)if(mask[k])assert(k%980<230||k%980>=750);
 let stage='D',tips=[],bytes=0,speeds=0;
 const hud={_raw:k=>values[k],_token:k=>k==='stage'?stage:'4',
  _shift:()=>({rpm:6700}),setting:k=>k==='redline'?7000:k==='rightPanel'?'power':'bmw'};

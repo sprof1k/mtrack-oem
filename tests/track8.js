@@ -9,6 +9,11 @@ let total=0;
 for(const page of ['trip','engine','setup','track']){
     const t=new Track8(page);
     let masks=0,full=0,patches=0,bytes=0,moves=0,last;
+    const mask=t.art.mask[2];
+    for(let k=0;k<mask.length;k++)if(mask[k]){
+        const band=k%496+.61*Math.floor(k/496);
+        assert(band>=322&&band<=510,'GPU culls active rail');
+    }
     const frame=Buffer.alloc(1920*720*4);
     const c={
         asset:o=>{assert.strictEqual(o.w*o.h,496*528);return 2;},

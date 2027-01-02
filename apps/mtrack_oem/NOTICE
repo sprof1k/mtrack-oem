@@ -1,4 +1,6 @@
-M Track OEM+ 0.1.19
+M Track OEM+ 0.1.20
+Roboto Condensed, Copyright 2011 The Roboto Project Authors. SIL Open Font License 1.1, art/OFL-RobotoCondensed.txt.
+Signal references (BC stalk and Check Control list): https://github.com/ALMSTRA/idv7lol/tree/main/apps/idv7lol
 Trip vehicle illustrations generated with OpenAI ImageGen. G30 reference photo by Paul Tan's Automotive News.
 https://paultan.org/2021/05/28/2021-bmw-5-series-facelift-launched-in-malaysia-g30-530e-530i-m-sport-lci-rm318k-to-rm368k/2021-bmw-530i-m-sport-facelift-malaysia-launch-5/
 X5 G05 reference photo from GTA Cars via DubiCars.
@@ -9,7 +11,7 @@ Range, outside temperature and FES mode signal mappings follow Bimmer Lab shared
 M mark: original paths from the BMW M website masthead. BMW trademarks belong to their respective owners.
 https://www.bmw-m.com/etc.clientlibs/settings/wcm/designs/bmwcom/base/resources/ci2020/img/logo-bmw-m.svg
 Based on https://github.com/bimmer-lab/apps (bfecc14c23053159a461fe39f8977fa9686d66bf).
-The cluster_render_client.js file is unmodified and licensed under the Mozilla Public License 2.0.
+The cluster_render_client.js file has modified frame packing and remains licensed under the Mozilla Public License 2.0.
 Copyright (C) 2026 Robert Nisipeanu. https://mozilla.org/MPL/2.0/
 Source in apps/mtrack_oem/cluster_render_client.js and https://github.com/robertnisipeanu/idrive-apps.
 Signal decoding adapted from MGU App Kit (kit/runtime/car.js).

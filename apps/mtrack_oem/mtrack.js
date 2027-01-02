@@ -262,7 +262,7 @@ function bottomRow(track,hud,now,update) {
     }
     // Exclude the belt lamp, message window and x=1380..1459 gear window.
     cell('distance',finite(range)?range:null,0,324,660,()=>{
-        stripText(f,a,179,661,String(range),'km',null,true);
+        stripText(f,a,179,661,String(range),track.uk?'км':'km',null,true);
     });
     cell('clock',time,324,550,660,()=>{
         stripText(f,a,425,661,time);
@@ -277,6 +277,24 @@ function bottomRow(track,hud,now,update) {
     });
 }
 const OPAQUE=Buffer.from([0,0,0,255]);
+// The transport allows 16 rectangles. Remove enclosed changes on a BC
+// page swap, then combine the cheapest pair only if the limit is exceeded.
+function boundPatches(rects){
+    for(let i=rects.length-1;i>=0;i--){
+        const a=rects[i];
+        if(rects.some((b,j)=>j!==i&&a.x>=b.x&&a.y>=b.y&&a.x+a.w<=b.x+b.w&&a.y+a.h<=b.y+b.h))rects.splice(i,1);
+    }
+    while(rects.length>16){
+        let cost=Infinity,p,q,box;
+        for(let i=0;i<rects.length;i++)for(let j=0;j<i;j++){
+            const a=rects[i],b=rects[j],x=Math.min(a.x,b.x),y=Math.min(a.y,b.y);
+            const w=Math.max(a.x+a.w,b.x+b.w)-x,h=Math.max(a.y+a.h,b.y+b.h)-y;
+            const delta=w*h-a.w*a.h-b.w*b.h;
+            if(delta<cost){cost=delta;p=i;q=j;box={x,y,w,h};}
+        }
+        rects.splice(p,1);rects[q]=box;
+    }
+}
 class Track {
     constructor(info){
         this.glow=GLOW;this.edge=EDGE;
@@ -284,8 +302,13 @@ class Track {
         this.rows=info?null:[makeRows(this.art.mask,false),makeRows(this.art.mask,true)];
         this.prev={};this.first=true;
     }
+    configure(lang){require('./panels').configure(this,lang);}
+    cycleBC(hud){require('./panels').next(this,hud);}
     draw(hud,x,now,force){
-        const a=this.art,f=this.frame,first=this.first||force,dirty=[];
+        const a=this.art,f=this.frame,first=this.first||force,dirty=this.pending||[];
+        const pageChanged=!!this.pending;
+        this.pending=null;
+        this.patchBytes=0;
         const update=(key,val,l,t,w,h,fn)=>{
             if(!first&&this.prev[key]===val)return;
             let rect={x:l,y:t,w,h};
@@ -317,14 +340,31 @@ class Track {
                 if(!x1)return;
                 rect={x:l+x0,y:t+y0,w:x1-x0,h:y1-y0};
             }
-            dirty.push(rect);
+            if(key==='rpm0'||key==='rpm1'){
+                // The CPU blades curve. Transfer narrow spans instead of
+                // the large empty triangle around each blade.
+                const rows=this.rows[key==='rpm0'?0:1].rows;
+                let band;
+                for(const r of rows){
+                    if(r.y<t||r.y>=t+h)continue;
+                    if(!band||r.y-band.y>=96){
+                        band={x:r.start,y:r.y,w:r.end-r.start,h:1};
+                        dirty.push(band);
+                    }else{
+                        const right=Math.max(band.x+band.w,r.end);
+                        band.x=Math.min(band.x,r.start);band.w=right-band.x;band.h=r.y-band.y+1;
+                    }
+                }
+            }else dirty.push(rect);
         };
         if(this.info)this.info(hud,x,now,first,update,{stamp,text,ink},dirty);
         else this.instruments(hud,x,now,first,update);
         this.resume=false;
         if(first){this.first=!x.c.pixels(x.ref,null,f);return;}
         if(!dirty.length)return;
-        const patch=Buffer.allocUnsafe(dirty.reduce((n,r)=>n+r.w*r.h*4,0));
+        if(pageChanged||dirty.length>16)boundPatches(dirty);
+        this.patchBytes=dirty.reduce((n,r)=>n+r.w*r.h*4,0);
+        const patch=Buffer.allocUnsafe(this.patchBytes);
         let offset=0;
         dirty.forEach(r=>{for(let j=0;j<r.h;j++){
             const p=((j+r.y)*W+r.x)*4;
@@ -377,7 +417,7 @@ class Track {
         };
         gauge('water',raw('coolant'),70,130,350,265);
         // The stalk belongs to BMW. Expose the underlying widget only on request.
-        const bc=hud.setting('rightPanel')==='bc';
+        const bc=!this.alt&&hud.setting('rightPanel')==='bc';
         const switched=this.prev.bc!==bc;
         if(switched||first){
             delete this.prev.torque;
@@ -391,8 +431,9 @@ class Track {
         const refresh=snap||!x.tach||now<this.railsAt||now-this.railsAt>=96;
         if(refresh)this.railsAt=now;
         if(refresh||!finite(boost))gauge('boost',boost,0,3,350,373);
-        if(!bc&&(switched||refresh||!finite(torque)))gauge('torque',torque,0,900,1434,265);
-        if(!bc&&(switched||refresh||!finite(kw)))gauge('power',kw,0,500,1434,373);
+        if(this.alt)require('./panels').readings(this,hud,update,stamp);
+        if(!this.alt&&!bc&&(switched||refresh||!finite(torque)))gauge('torque',torque,0,900,1434,265);
+        if(!this.alt&&!bc&&(switched||refresh||!finite(kw)))gauge('power',kw,0,500,1434,373);
         const fuel=raw('fuel'),oil=raw('oil');
         spriteUpdate('fuel',fuel,a.fuelArc,()=>sideGauge(f,a,fuel,false));
         spriteUpdate('oil',oil,a.oilArc,()=>sideGauge(f,a,finite(oil)?(oil-50)/100:null,true));

@@ -72,6 +72,7 @@ async function watch(iface, instance, handlers, log, opts) {
         };
         const fast=opts && opts.fastField;
         const fetchAll = () => fields.forEach(f=>{
+            if(opts && opts.listenOnly)return;
             if(f!==fast || !opts.fastEnabled())read(f);
         });
         if(fast && opts.fastMs)setInterval(()=>{

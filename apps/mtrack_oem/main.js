@@ -39,7 +39,17 @@ function session(ctx,startup){
             last=text.replace(/\s+/g,' ').slice(0,96);
             if(ui)ui.text('STATUS',last);
         }
+        function onBC(manual){
+            const s=current;
+            if(!s || !s.shown || !s.visible || s.lockedAt!=null || signals.checkControl)return;
+            s.bcPending=true;
+            if(!manual){
+                status('BC - button received');
+                s.bcUntil=Date.now()+1500;
+            }
+        }
         function stop(message) {
+            signals.bcHeld=null;
             clearInterval(startupTimer);
             startupTimer=null;
             const s=current;
@@ -90,7 +100,11 @@ function session(ctx,startup){
             if(s.shown || s.lockedAt!=null || !s.visible || !s.baseShown || (s.tach && !s.tachShown))return;
             if(!healthy(s))return;
             s.shown=true;
+            s.tickAt=s.statAt=Date.now();s.tickCount=s.longTicks=0;s.rpmStart=signals.rpmCount;
             if(s.info){s.readyAt=Date.now();s.windowStart=Date.now();s.ticks=0;}
+            activeStatus(s);
+        }
+        function activeStatus(s){
             status(s.name+' active - km/h - '+(s.tach?'GPU':'CPU')+(s.follow?' - SPORT auto':'')+
                 (s.info&&s.gpuReason?' / '+s.gpuReason:''));
         }
@@ -128,7 +142,8 @@ function session(ctx,startup){
             }
             s.c.set(s.ref,{visible:wanted});
             if(s.tach)s.c.set(s.tach.ref,{visible:wanted});
-            if(!wanted)status('BMW - waiting for SPORT / SPORT+');
+            s.bcPending=false;s.bcUntil=0;
+            if(!wanted)status(signals.checkControl?'BMW - Check Control':'BMW - waiting for SPORT / SPORT+');
             else status('Switching to '+s.name);
         }
         function paint(s) {
@@ -136,14 +151,17 @@ function session(ctx,startup){
             try {
                 if(!healthy(s)||!s.ref)return;
                 const now=Date.now();
-                if(s.follow){
-                    const wanted=sport(signals._raw('driveMode'));
-                    if(wanted!==s.visible){
-                        if(!wanted || (!s.c.blocked && signals.freshForSwitch()))visible(s,wanted);
-                        return;
-                    }
+                // Yield both layers. BMW owns warning priority, icons and text.
+                const wanted=!signals.checkControl && (!s.follow||sport(signals._raw('driveMode')));
+                if(wanted!==s.visible){
+                    if(!wanted || (!s.c.blocked && signals.freshForSwitch(s.follow)))visible(s,wanted);
+                    return;
                 }
                 if(!s.visible)return;
+                if(s.bcUntil && now>=s.bcUntil && s.shown){s.bcUntil=0;activeStatus(s);}
+                if(s.shown && signals.bcUnavailable && !s.bcReported){
+                    s.bcReported=true;status('BC - signal unavailable');s.bcUntil=now+3000;
+                }
                 if(s.lockedAt==null && (s.baseShown||s.page) && s.tach && !s.tachShown && now-s.since>(s.info?1500:7000))
                     return fallback(s,'no effect confirmation');
                 // A local callback/backpressure guard, not a measurement of panel FPS.
@@ -160,9 +178,31 @@ function session(ctx,startup){
                 }
                 // One outstanding socket write. Do not enqueue old telemetry.
                 if(s.c.blocked && !s.track.first)return;
-                if(!s.info && !s.tach && now-s.lastPaint<95 && now>=s.lastPaint)return;
+                if(!s.info && !s.tach && !s.bcPending && now-s.lastPaint<(s.cpuPeriod||32) && now>=s.lastPaint)return;
+                if(s.shown){
+                    if(now-s.tickAt>33)s.longTicks++;
+                    s.tickCount++;s.tickAt=now;
+                    const span=now-s.statAt;
+                    if(span>=3000){
+                        const rate=n=>Math.round(n*1000/span);
+                        const stats=signals.setting('timing')==='on';
+                        if(!s.bcUntil && stats && ui)status((s.tach?'GPU':'CPU')+
+                            ' | loop '+rate(s.tickCount)+'/s | RPM '+rate(signals.rpmCount-s.rpmStart)+'/s | >33ms '+s.longTicks);
+                        if(!stats&&s.showStats&&!s.bcUntil)activeStatus(s);
+                        s.showStats=stats;
+                        s.statAt=now;s.rpmStart=signals.rpmCount;s.tickCount=s.longTicks=0;
+                    }
+                }
+                if(s.bcPending && s.shown){
+                    s.bcPending=false;
+                    s.track.cycleBC(signals);
+                }
                 s.lastPaint=now;
                 s.track.draw(signals,s,now,false);
+                // Bound CPU transport cost on long blades, and back off on a
+                // slow head unit. Keep the 16 ms health check independent.
+                if(!s.info&&!s.tach)s.cpuPeriod=Math.min(96,Math.max(32,
+                    Math.ceil(s.track.patchBytes/6400),3*(Date.now()-now)));
                 if(s.track.first)return stop('Off - frame rejected');
                 if(now-s.stats>=10000){
                     const dt=(now-s.stats)/1000;
@@ -187,10 +227,12 @@ function session(ctx,startup){
         function enable(follow) {
             const layout=signals.setting('layout');
             const page=layout==='track8'?signals.setting('track8Page')||'trip':null;
-            const car=page==='trip'?signals.setting('tripCar'):null;
+            const car=page?signals.setting('tripCar'):null;
+            const lang=signals.setting('clusterLanguage');
+            signals.listenBC(onBC);
             const info=layout==='info'||!!page;
             const renderer=signals.setting('tachometer');
-            if(current&&current.follow===follow&&current.info===info&&current.page===page&&current.car===car&&current.renderer===renderer)return;
+            if(current&&current.follow===follow&&current.info===info&&current.page===page&&current.car===car&&current.lang===lang&&current.renderer===renderer)return;
             if(!signals.valid())return stop('Off - waiting for speed and RPM. Try again');
             if(follow&&!signals._raw('driveMode')){
                 if(!current)status('Off - drive mode unavailable');
@@ -208,15 +250,16 @@ function session(ctx,startup){
                 const c=new ClusterRender(ctx.spec.id),now=Date.now();
                 const Layout=page?require('./track8').Track8:info?require('./mode_info').Info:Track;
                 const name=page?'M Track ID8':info?'Mode info':'M Track';
-                const s={c,info,page,car,name,renderer,track:page?new Layout(page,car):new Layout(),since:now,ref:0,shown:false,follow,visible:true,
+                const s={c,info,page,car,lang,name,renderer,track:page?new Layout(page,car):new Layout(),since:now,ref:0,shown:false,follow,visible:true,
                     stats:now,samples:signals.rpmCount,updates:0,lastPaint:0};
+                s.track.configure(lang);
                 current=s;
                 signals.active=true;
                 status('Connecting to cluster-render');
                 c.on('ready',()=>{
                     if(s!==current||s.ref||!healthy(s))return;
                     try {
-                        s.visible=!follow || (sport(signals._raw('driveMode'))&&signals.freshForSwitch());
+                        s.visible=!signals.checkControl && (!follow || (sport(signals._raw('driveMode'))&&signals.freshForSwitch()));
                         const opts={target:'panel',klass:'content',z:1,x:0,y:0,w:width,h:height,
                             iw:width,ih:height,visible:s.visible};
                         if(follow && c.preload)opts.preload=true;
@@ -228,7 +271,7 @@ function session(ctx,startup){
                         }
                         s.track.draw(signals,s,Date.now(),false);
                         if(s.track.first)return stop('Off - frame rejected');
-                        if(!s.visible)status('BMW - waiting for SPORT / SPORT+');
+                        if(!s.visible)status(signals.checkControl?'BMW - Check Control':'BMW - waiting for SPORT / SPORT+');
                     } catch(e){ctx.log.error(String(e));stop('Off - image creation failed');}
                 });
                 c.on('target',(name,state,holder,reason)=>{
@@ -290,6 +333,7 @@ function session(ctx,startup){
             ui.onClick('START',()=>enable(false));
             ui.onClick('FOLLOW',()=>enable(true));
             ui.onClick('STOP',()=>stop('Off'));
+            ui.onClick('NEXTBC',()=>onBC(true));
             ui.text('STATUS',last);
         }};
 }

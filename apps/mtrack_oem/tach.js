@@ -8,6 +8,8 @@ uniform sampler2D u_mask;
 uniform vec4 u_tips;
 uniform vec3 u_geometry;
 void main() {
+    // Both sides of the 980px coverage map are narrower than 24%.
+    if(v_uv.x>0.24 && v_uv.x<0.76){gl_FragColor=vec4(0.0);return;}
     float a = texture2D(u_mask, v_uv).r;
     float y = floor(v_uv.y * u_geometry.x);
     bool left = v_uv.x < 0.5;
@@ -77,6 +79,9 @@ uniform vec4 u_tips;
 uniform vec3 u_geometry;
 void main(){
     gl_FragColor=vec4(0.0);
+    // Bound the diagonal before sampling its 496 x 528 mask.
+    float band=v_uv.x*496.0+v_uv.y*322.08;
+    if(band<320.0 || band>512.0)return;
     float d=floor(v_uv.y*u_geometry.x)-u_tips.x;
     if(u_tips.x<0.0 || d < -6.0)return;
     float a=texture2D(u_mask,v_uv).r;

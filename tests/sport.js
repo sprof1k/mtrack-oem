@@ -193,6 +193,10 @@ async function run(){
     setting('TRIPCAR',2);await until(()=>hu.settings.get('tripCar')==='g30');
     setting('TRIPCAR',4);await until(()=>hu.settings.get('tripCar')==='g05');
     start8();await until(gpu8);
+    const countFrames=wire.frames.length;
+    press('NEXTBC');
+    await until(()=>wire.frames.length>countFrames);
+    assert(gpu8() && wire.frames[wire.frames.length-1].bytes<1200000);
     setting('TRACK8PAGE',1);await until(()=>hu.settings.get('track8Page')==='engine');
     start8();await until(gpu8);
     const originalNow=Date.now;

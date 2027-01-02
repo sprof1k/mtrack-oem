@@ -32,13 +32,13 @@ for page in ['trip','engine','setup','track']:
     sprite(page,face,1.93,960,637)
     if page not in ('trip','track'):
         continue
-    for key in (['fuel','oil'] if page=='trip' else ['fuel']):
+    for key in ('fuel','oil'):
         rect = get(key+'-levelLevel')[0]
         rect.set('y','447')
         lit = draw()
         rect.set('y','625')
         box = ImageChops.difference(lit.convert('RGB'),face.convert('RGB')).getbbox()
-        sprite(key if page=='trip' else 'leftFuel',lit.crop(box),*box[:2])
+        sprite(key if page=='trip' else ('leftFuel' if key=='fuel' else 'trackOil'),lit.crop(box),*box[:2])
         print(page,key,box)
     if page=='trip':
         transform = get('instruments').get('transform')

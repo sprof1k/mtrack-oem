@@ -34,6 +34,10 @@ async function run(){
  timers[50]();await tick();available(false);getters.shift().resolve(4000);await tick();
  assert.deepStrictEqual(readings,[700,2100,3100]);
  active=false;timers[50]();await tick();assert(!getters.length);
+ const before=getters.length;
+ await api.exports.watch('test','1',{rpm:()=>{}},null,{listenOnly:true});
+ await tick();
+ assert.strictEqual(getters.length,before,'subscribe-only input must not use the getter');
  console.log('Notification priority, slow samples, single outstanding read and loss passed.');
 }
 run().catch(e=>{console.error(e);process.exit(1);});

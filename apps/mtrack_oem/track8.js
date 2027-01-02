@@ -26,11 +26,17 @@ function pixelRail(track){
         const end=Math.min(h,Math.max(tip,old)+65);
         const span=Math.max(1,Math.min(64,h-tip));
         old=tip;
-        let left=w,right=0;
+        let band;
         for(let j=start;j<end;j++){
             const row=rows[j];
             if(!row)continue;
-            left=Math.min(left,row.l);right=Math.max(right,row.r);
+            if(!band||j+y-band.y>=24){
+                band={x:x+row.l,y:y+j,w:row.r-row.l,h:1};
+                dirty.push(band);
+            }else{
+                const right=Math.max(band.x+band.w,x+row.r);
+                band.x=Math.min(band.x,x+row.l);band.w=right-band.x;band.h=y+j-band.y+1;
+            }
             const d=j-tip,t=bound(d/span),abs=Math.abs(d);
             const rgb=abs<=2?[255,248,250]:abs<=6?[9,6,12]:[255-42*t,85-69*t,89-43*t];
             let q=4*((j+y)*W+x+row.l);
@@ -43,7 +49,7 @@ function pixelRail(track){
                 for(let c=0;c<3;c++)f[q+c]=Math.round(base[q+c]+a*(rgb[c]-base[q+c]));
             }
         }
-        if(left<right)dirty.push({x:x+left,y:y+start,w:right-left,h:end-start});
+
     };
 }
 
@@ -51,9 +57,16 @@ class Track8 extends Track{
     constructor(page,car){
         if(['trip','engine','setup','track'].indexOf(page)<0)page='trip';
         super(page);
+        this.page=page;
+        this.car=car;
+        this.km=0;
+        if(page==='trip')this.placeCar();
+    }
+    placeCar(){
+        const car=this.car;
         // Only Trip needs a car. Bake it into this instance's background once,
         // leaving the original sedan intact if an optional sprite is missing.
-        if(page==='trip'&&['g12','g20','g30','g05'].indexOf(car)>=0){
+        if(['g12','g20','g30','g05'].indexOf(car)>=0){
             try{
                 const sprite=require('./hud_data').json('car-'+car+'.json');
                 const rgba=require('zlib').inflateSync(Buffer.from(sprite.rgba,'base64'));
@@ -65,8 +78,6 @@ class Track8 extends Track{
                 }
             }catch(e){ /* The original Trip artwork is already loaded. */ }
         }
-        this.page=page;
-        this.km=0;
     }
     info(hud,x,now,first,update,draw,dirty){
         const a=this.art,f=this.frame,raw=k=>hud._raw(k),snap=first||this.resume;
@@ -111,7 +122,7 @@ class Track8 extends Track{
             });
         }
         gauge(this.page==='track'?'leftFuel':'fuel',fuel);
-        gauge('oil',valid(oil)?(oil-50)/100:null);
+        gauge(this.page==='track'?'trackOil':'oil',valid(oil)?(oil-50)/100:null);
         if(this.page==='track')return;
         function label(key,value,l,t,w){
             update('infoLabel'+key,value,l,t,w,38,()=>{
@@ -148,8 +159,8 @@ class Track8 extends Track{
             const range=raw('rangeKm');
             label('tank',valid(fuel)?Math.round(fuel*100)+'%':'--',131,288,105);
             bar('tank',fuel,246,297,291,[108]);
-            label('range','RANGE '+(valid(range)?Math.round(range):'--')+' km',188,550,231);
-            label('trip','TRIP '+this.km.toFixed(1)+' km',420,550,239);
+            label('range',(this.uk?'ЗАПАС ':'RANGE ')+(valid(range)?Math.round(range):'--')+(this.uk?' км':' km'),188,550,231);
+            label('trip',(this.uk?'ШЛЯХ ':'TRIP ')+this.km.toFixed(1)+(this.uk?' км':' km'),420,550,239);
         }else if(this.page==='engine'){
             const boost=raw('boost'),coolant=raw('coolant');
             if(due||!valid(boost))bar('boost',valid(boost)?boost/2:null,257,326,291,[79,220]);
@@ -161,10 +172,10 @@ class Track8 extends Track{
                 label('key'+i,name,186,254+51*i,132);
                 label('val'+i,value,320,254+51*i,225);
             };
-            line(0,'MODE',mode||'--');
-            line(1,'GEAR',stage+(gear!==stage&&gear!=='-'?gear:''));
-            if(due||!valid(tq))line(2,'TORQUE',(valid(tq)?Math.round(tq):'--')+' Nm');
-            if(due||!valid(kw))line(3,'POWER',(valid(kw)?Math.round(kw):'--')+' kW');
+            line(0,this.uk?'РЕЖИМ':'MODE',mode||'--');
+            line(1,this.uk?'ПЕРЕД.':'GEAR',stage+(gear!==stage&&gear!=='-'?gear:''));
+            if(due||!valid(tq))line(2,this.uk?'МОМЕНТ':'TORQUE',(valid(tq)?Math.round(tq):'--')+(this.uk?' Нм':' Nm'));
+            if(due||!valid(kw))line(3,this.uk?'ПОТУЖН.':'POWER',(valid(kw)?Math.round(kw):'--')+(this.uk?' кВт':' kW'));
         }
     }
 }

@@ -95,6 +95,33 @@ async function run(){
             for(const ref of refs.slice().reverse())show(ref);
             assert(active.test(status),status);
         }finally{Date.now=wall;}
+        const stalk=n=>hu.feed('de.bmw.body.Light','IndicatorSteeringColumn',{operationColumnStalks:n});
+        const message=(n,k)=>hu.feed('de.bmw.infotainment.KombiIF','statusMenuCCMessage',
+            {numberCheckControlMessage1:n,numberCheckControlMessage2:k,numberCheckControlMessage3:65534});
+        speed(0);rpm(850);
+        const shown=ref=>wire.layers.get(ref).opts.visible;
+        message(100,0);
+        await until(()=>/Check Control/.test(status));
+        assert(refs.every(ref=>!shown(ref)));
+        stalk(64);stalk(0);
+        message(0,120);await delay(60);
+        assert(refs.every(ref=>!shown(ref)));
+        message(65534,0);
+        await until(()=>active.test(status));
+        assert(refs.every(shown));
+        const image=wire.layers.get(refs[0]).image;
+        const before=Buffer.from(image);
+        stalk(255);stalk(64);stalk(64);stalk(255);
+        await delay(50);assert(before.equals(image));
+        stalk(0);stalk(0);
+        await until(()=>/button received/.test(status)&&!image.equals(before));
+        const once=Buffer.from(image);
+        stalk(64);stalk(0);await delay(60);
+        assert(once.equals(image),'BC bounced twice');
+        assert.deepStrictEqual(Array.from(wire.layers.keys()),all);
+        console.log(layout+' BC and Check Control priority passed.');
+        message(101,0);await until(()=>/Check Control/.test(status));
+        message(0,0);speed(0);rpm(900);await until(()=>active.test(status));
         for(const mode of [4,1,2,7,63]){
             feed(mode);await delay(80);
             assert(active.test(status),status);

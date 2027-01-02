@@ -105,9 +105,15 @@ function jsonMessage(obj) {
 }
 
 /* A frame message: u32 ref, u64 id, u16 rect count, rects, pixels. */
-function frameMessage(ref, id, rects, pixels) {
+function frameMessage(ref, id, rects, pixels, layer) {
     const head = 14 + rects.length * 8;
-    const body = Buffer.alloc(head + pixels.length);
+    // One socket buffer. The layer already holds the latest pixels even
+    // when earlier updates were coalesced under backpressure.
+    const bytes = layer && rects.length ? layer.dirtyBytes : pixels.length;
+    const packet = Buffer.alloc(5 + head + bytes);
+    packet.writeUInt32LE(packet.length - 4, 0);
+    packet[4] = FRAME_T;
+    const body = packet.slice(5);
     body.writeUInt32LE(ref >>> 0, 0);
     body.writeUInt32LE(id % 0x100000000, 4);
     body.writeUInt32LE(Math.floor(id / 0x100000000), 8);
@@ -118,8 +124,18 @@ function frameMessage(ref, id, rects, pixels) {
         body.writeUInt16LE(r.w, 18 + i * 8);
         body.writeUInt16LE(r.h, 20 + i * 8);
     });
-    pixels.copy(body, head);
-    return message(FRAME_T, body);
+    if (layer && rects.length) {
+        let at = head;
+        for (const r of rects) {
+            const size = r.w * layer.bpp;
+            let src = (r.y * layer.iw + r.x) * layer.bpp;
+            for (let j = 0; j < r.h; j++, src += layer.iw * layer.bpp) {
+                pixels.copy(body, at, src, src + size);
+                at += size;
+            }
+        }
+    } else pixels.copy(body, head);
+    return packet;
 }
 
 /* A mesh message: u32 ref, part, vertices, indices, u8 mask, then the
@@ -394,23 +410,11 @@ class ClusterRender extends EventEmitter {
             if (this.blocked || (l.kind !== 'image' && l.kind !== 'asset') || !(l.whole || l.dirty.length) ||
                 this._held(ref)) return;
             const rects = l.whole ? [] : l.dirty;
-            let px;
-            if (l.whole) {
-                px = l.image;
-            } else {
-                const parts = [];
-                rects.forEach((r) => {
-                    for (let y = 0; y < r.h; y++) {
-                        const start = ((r.y + y) * l.iw + r.x) * l.bpp;
-                        parts.push(l.image.slice(start, start + r.w * l.bpp));
-                    }
-                });
-                px = Buffer.concat(parts);
-            }
+            const packet = frameMessage(ref, 0, rects, l.image, l);
             l.whole = false;
             l.dirty = [];
             l.dirtyBytes = 0;
-            if (!this.sock.write(frameMessage(ref, 0, rects, px))) this.blocked = true;
+            if (!this.sock.write(packet)) this.blocked = true;
         });
         for (const ref of Array.from(this.pendingFrames.keys())) {
             if (this.blocked) break;

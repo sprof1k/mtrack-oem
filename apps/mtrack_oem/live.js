@@ -34,6 +34,9 @@ class Live {
         this.samples = {};
         this.active=false;
         this.rpmCount=0;
+        this.checkControl=false;
+        this.bcHeld=null;
+        this.bcAt=null;
         const put = (source, key, value) => {
             if(key==='rpm')this.rpmCount++;
             this.samples[key] = { value, source, time: Date.now() };
@@ -64,6 +67,13 @@ class Live {
             statusSwitchDriveDynamicSport2: v => put(FES, 'boost', scale(v && v.displayBoostPressure, 255, .01, 0))
         }, 1000);
         watch(TANK, {
+            statusMenuCCMessage: v => {
+                if(!v)return;
+                const ids=[v.numberCheckControlMessage1,v.numberCheckControlMessage2,v.numberCheckControlMessage3];
+                if(!ids.some(n=>Number.isInteger(n)&&n>=0&&n<65535))return;
+                this.checkControl=ids.some(n=>Number.isInteger(n)&&n>0&&n<65534);
+                if(this.checkControl)this.bcHeld=null;
+            },
             statusRangeTankStatus: v => {
                 put(TANK, 'fuel', scale(v && v.fluidLevelFuelTank, 255, 1, 0));
                 put(TANK, 'rangeKm', scale(v && v.range, 4095, 1, 0));
@@ -90,6 +100,32 @@ class Live {
                 }
             }
         });
+    }
+
+    // Never poll the stalk. Repeated "down" notifications and long holds
+    // (OEM reset) must not advance our pages.
+    listenBC(onPress){
+        if(this.bcSub || this.setting('bcButton')!=='cycle')return;
+        this.bcSub=this.ctx.signals.watch('de.bmw.body.Light','1',{
+            IndicatorSteeringColumn:v=>{
+                const n=v&&typeof v==='object'?v.operationColumnStalks:v;
+                if(!Number.isInteger(n)||n<0||n>=255)return;
+                const now=Date.now();
+                if(n&64){
+                    if(this.bcHeld===null)this.bcHeld=now;
+                    return;
+                }
+                const start=this.bcHeld;
+                this.bcHeld=null;
+                if(start===null||now<start||now-start>=800||this.checkControl||
+                    this.setting('bcButton')!=='cycle'||(this.bcAt!==null&&now>=this.bcAt&&now-this.bcAt<220))return;
+                this.bcAt=now;
+                onPress();
+            }
+        },this.ctx.log,{listenOnly:true}).then(sub=>{
+            if(sub.error)this.bcUnavailable=true;
+            return sub;
+        }).catch(()=>{this.bcUnavailable=true;});
     }
 
     setting(key) { return this.ctx.settings.get(key); }

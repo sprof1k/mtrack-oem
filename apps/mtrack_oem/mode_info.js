@@ -84,6 +84,14 @@ class Info extends Track{
         }
         const fmt=(n,d)=>valid(n)?n.toFixed(d):'--';
         row(0,mode||'--',!mode?0:mode==='SPORT+'?1:/^SPORT/.test(mode)?2/3:1/3);
+        if(this.alt){
+            const fuel=raw('fuel'),range=raw('rangeKm'),outside=raw('outside');
+            row(1,valid(fuel)?fmt(fuel*100,0):'--',valid(fuel)?fuel:0);
+            row(2,fmt(range,0),0);
+            row(3,fmt(oil,0),valid(oil)?(oil-50)/100:0);
+            row(4,fmt(outside,1),0);
+            return;
+        }
         row(1,fmt(torque,0),valid(torque)?torque/900:0);
         row(2,fmt(kw,0),valid(kw)?kw/500:0);
         row(3,fmt(boost,1),valid(boost)?boost/3:0);
