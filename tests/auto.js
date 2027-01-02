@@ -110,6 +110,21 @@ async function run(){
         await until(()=>active.test(status));
         assert(refs.every(shown));
         const image=wire.layers.get(refs[0]).image;
+        if(layout!=='track'){
+            const head=()=>Buffer.from(image.slice(0,108*1920*4));
+            const blank=head();
+            const door=v=>hu.feed('de.bmw.body.DoorsWindowsRoofMirrors','CentralLockingSystemAndPanelStatus2',
+                {statusDoorSwitchDRD:v});
+            door(1);speed(0);rpm(850);
+            await until(()=>!head().equals(blank));
+            message(77,0);
+            await until(()=>refs.every(ref=>!shown(ref)));
+            door(0);message(0,0);speed(0);rpm(850);
+            await until(()=>active.test(status));
+            assert(head().equals(blank),'stale door after OEM handoff');
+            assert(refs.every(shown));
+            console.log(layout+' door, OEM priority, clean return passed.');
+        }
         const before=Buffer.from(image);
         stalk(255);stalk(64);stalk(64);stalk(255);
         await delay(50);assert(before.equals(image));

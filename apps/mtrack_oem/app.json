@@ -2,7 +2,7 @@
   "id": "mtrack_oem",
   "title": "M Track OEM+",
   "description": "M Track, Mode info and M Track ID8 for iDrive 7. Metric units. Requires cluster-render. Experimental build for stationary evaluation.",
-  "version": "0.1.20",
+  "version": "0.1.21",
   "vendor": "custom",
   "loggingId": "MTOP",
   "autostart": true,
@@ -35,6 +35,10 @@
     "de.bmw.infotainment.KombiIF": {
       "statusRangeTankStatus": "rs",
       "statusMenuCCMessage": "rs"
+    },
+    "de.bmw.body.DoorsWindowsRoofMirrors": {
+      "CentralLockingSystemAndPanelStatus2": "rs",
+      "_optional": "Read door contacts for ID8 notices when available"
     },
     "de.bmw.body.Light": {
       "_optional": "BC button on the indicator stalk",

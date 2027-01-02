@@ -127,6 +127,7 @@ function session(ctx,startup){
         }
         function visible(s,wanted) {
             s.visible=wanted;
+            if(!wanted && s.track.notices)s.track.notices.reset();
             s.lockedAt=null;
             s.shown=s.baseShown=s.tachShown=false;
             s.since=Date.now();
@@ -253,6 +254,10 @@ function session(ctx,startup){
                 const s={c,info,page,car,lang,name,renderer,track:page?new Layout(page,car):new Layout(),since:now,ref:0,shown:false,follow,visible:true,
                     stats:now,samples:signals.rpmCount,updates:0,lastPaint:0};
                 s.track.configure(lang);
+                if(info){
+                    signals.listenDoors();
+                    s.track.notices=new (require('./notices').Notices)(lang);
+                }
                 current=s;
                 signals.active=true;
                 status('Connecting to cluster-render');

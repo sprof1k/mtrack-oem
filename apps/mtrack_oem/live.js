@@ -6,6 +6,7 @@ const SPEED = 'de.bmw.infotainment.vehicle.Vehicle2';
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
 const BOX = 'de.bmw.infrastructure.VehicleInformation';
 const TANK = 'de.bmw.infotainment.KombiIF';
+const DOORS = 'de.bmw.body.DoorsWindowsRoofMirrors';
 const MDRIVE = 'de.bmw.infotainment.misc.MDrive';
 const ENV = 'de.bmw.infrastructure.EnvironmentalInformation';
 const MODES = [null, 'SPORT', 'SPORT+', 'SPORT IND', 'COMFORT', 'COMFORT+', 'COMFORT IND',
@@ -35,6 +36,7 @@ class Live {
         this.active=false;
         this.rpmCount=0;
         this.checkControl=false;
+        this.clearAt=null;
         this.bcHeld=null;
         this.bcAt=null;
         const put = (source, key, value) => {
@@ -68,11 +70,14 @@ class Live {
         }, 1000);
         watch(TANK, {
             statusMenuCCMessage: v => {
+                this.clearAt=null;
                 if(!v)return;
                 const ids=[v.numberCheckControlMessage1,v.numberCheckControlMessage2,v.numberCheckControlMessage3];
                 if(!ids.some(n=>Number.isInteger(n)&&n>=0&&n<65535))return;
                 this.checkControl=ids.some(n=>Number.isInteger(n)&&n>0&&n<65534);
                 if(this.checkControl)this.bcHeld=null;
+                // Only a complete, explicitly empty list permits extra hints.
+                if(ids.every(n=>n===0||n===65534))this.clearAt=Date.now();
             },
             statusRangeTankStatus: v => {
                 put(TANK, 'fuel', scale(v && v.fluidLevelFuelTank, 255, 1, 0));
@@ -100,6 +105,26 @@ class Live {
                 }
             }
         });
+    }
+
+    listenDoors(){
+        if(this.doorSub)return;
+        const key='CentralLockingSystemAndPanelStatus2';
+        this.doorSub=this.ctx.signals.watch(DOORS,'1',{
+            [key]:v=>{
+                const values=v?[v.statusDoorSwitchDRD,v.statusDoorSwitchPSD,
+                    v.statusDoorSwitchDRDR,v.statusDoorSwitchPSDR]:[];
+                const open=values.some(n=>n===1 || (typeof n==='string' && /_OFFEN$/.test(n)));
+                this.samples.door={value:open,source:DOORS,time:Date.now()};
+            }
+        },this.ctx.log).then(s=>{this.subs[DOORS]=s;})
+            .catch(e=>this.ctx.log.warn('Optional door signal unavailable '+e));
+    }
+
+    noticesAllowed(now){
+        const sub=this.subs[TANK];
+        return !this.checkControl && this.clearAt!==null && now>=this.clearAt &&
+            now-this.clearAt<=15000 && !!sub && sub.available && !sub.error;
     }
 
     // Never poll the stalk. Repeated "down" notifications and long holds
@@ -136,7 +161,7 @@ class Live {
         const sub = this.subs[v.source];
         if (!sub || sub.error || !sub.available) return null;
         // Gear and outside temperature are change notifications. Check their provider on every draw.
-        const validMs = {speed:1600, rpm:1600, oil:5000, coolant:5000, torque:3000, boost:3000, fuel:30000, rangeKm:30000, driveMode:5000};
+        const validMs = {speed:1600, rpm:1600, oil:5000, coolant:5000, torque:3000, boost:3000, fuel:30000, rangeKm:30000, driveMode:5000, door:20000};
         const age = Date.now() - v.time;
         if (age < 0 || age > (validMs[key] || Infinity)) return null;
         return key === 'fuel' ? Math.min(1, v.value / this.setting('tankLitres')) : v.value;
