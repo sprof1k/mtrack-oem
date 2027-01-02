@@ -1,5 +1,5 @@
 'use strict';
-// Supplemental ID8 hints. Never infer an event from an unidentified Check Control number.
+// ID8 hints and confirmed door-only Check Control messages.
 const zlib=require('zlib');
 const W=660,H=134;
 
@@ -16,6 +16,13 @@ class Notices {
         this.iceUntil=0;
     }
     select(hud,now){
+        if(hud.checkControl && hud.doorNotice(now)){
+            // A confirmed door warning is immediate, even without body-service data.
+            this.last=now;
+            this.candidate='door';
+            this.since=now-600;
+            return 'door';
+        }
         if(now<this.last || !hud.noticesAllowed(now)){
             this.reset();
             return '';

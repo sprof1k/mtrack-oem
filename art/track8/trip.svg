@@ -153,7 +153,7 @@
             <path d="M0 28H1.6Q1.6 26.4 0 26.4ZM0 28H-1.6Q-1.6 29.6 0 29.6Z" fill="#2372b7" />
             <path d="M-10 44H10" stroke="#999ca6" stroke-width=".65" />
           </g>
-          <text x="214" y="496" font-size="19" text-anchor="middle" fill="#f9fbff" font-family="Arial">Since activation</text>
+          <text x="214" y="496" font-size="19" text-anchor="middle" fill="#f9fbff" font-family="Arial">Fuel level</text>
         </g>
       </g>
       <g id="tachometer">

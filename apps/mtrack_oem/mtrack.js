@@ -25,6 +25,12 @@ function panelFace(face,info) {
         // upper-left corner of the message cutout below the left RPM zero.
         // Follow their sloping ends. Leave the rest of the BMW strip alone.
         if(!info && y<653)left=y<648?742-(y-640):729-(y-648);
+        // Track8 cyan rail ends at y=639. The OEM dial tip is just
+        // below its left edge. Keep the warning row at y>=653 open.
+        if(typeof info==='string' && y<653){
+            left=y<648?746-(y-640):730-(y-648);
+            rgba.fill(OPAQUE,4*(y*W+716),4*(y*W+left));
+        }
         rgba.fill(0,4*(y*W+left),4*(y*W+(y<656?1168:1380)));
     }
     // Bottom of the cropped sign, stopping before BMW's belt light.
@@ -439,6 +445,17 @@ class Track {
         spriteUpdate('fuel',fuel,a.fuelArc,()=>sideGauge(f,a,fuel,false));
         spriteUpdate('oil',oil,a.oilArc,()=>sideGauge(f,a,finite(oil)?(oil-50)/100:null,true));
         bottomRow(this,hud,now,update);
+        // The G12 footer already passes BMW's text through. While a door
+        // alert is active, expose the headroom above it too, clear of the
+        // dial tips, GPU mask and configurable bottom cells.
+        const open=!!hud.checkControl && hud.doorNotice(now);
+        if(open || this.prev.doorWindow){
+            update('doorWindow',open,742,624,426,16,()=>{
+                if(open)for(let y=624;y<640;y++){
+                    f.fill(0,4*(y*W+742),4*(y*W+1168));
+                }
+            });
+        }
     }
 }
 module.exports={Track,tip,width:W,height:H};

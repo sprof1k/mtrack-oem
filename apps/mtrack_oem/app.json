@@ -2,7 +2,7 @@
   "id": "mtrack_oem",
   "title": "M Track OEM+",
   "description": "M Track, Mode info and M Track ID8 for iDrive 7. Metric units. Requires cluster-render. Experimental build for stationary evaluation.",
-  "version": "0.1.21",
+  "version": "0.1.22",
   "vendor": "custom",
   "loggingId": "MTOP",
   "autostart": true,

@@ -8,6 +8,13 @@ const hud={_raw:k=>data[k],_token:k=>k==='stage'?data.stage:data.gear,_shift:()=
 let total=0;
 for(const page of ['trip','engine','setup','track']){
     const t=new Track8(page);
+    for(const [x,y] of [[733,640],[738,643],[719,649],[721,651]]){
+        const p=(y*w+x)*4;
+        assert.deepStrictEqual(Array.from(t.frame.slice(p,p+4)),[0,0,0,255],'G12 dial tip '+page);
+    }
+    for(const [x,y] of [[748,640],[750,645],[732,650],[720,653],[1010,655]]){
+        assert.strictEqual(t.frame[(y*w+x)*4+3],0,'BMW message strip '+page);
+    }
     let masks=0,full=0,patches=0,bytes=0,moves=0,last;
     const mask=t.art.mask[2];
     for(let k=0;k<mask.length;k++)if(mask[k]){
@@ -55,7 +62,6 @@ for(const page of ['trip','engine','setup','track']){
     const expected={ref:1,c:{pixels(id,rect,b){assert(!rect);assert(b.equals(frame),'stale '+page+' at '+data.rpm);return true;}}};
     const compare=now=>{
         t.draw(hud,state,now,false);
-        clean.km=t.km;
         clean.draw(hud,expected,now,true);
         assert(frame.equals(t.frame));total++;
     };

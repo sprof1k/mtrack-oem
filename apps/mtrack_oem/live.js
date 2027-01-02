@@ -37,6 +37,8 @@ class Live {
         this.rpmCount=0;
         this.checkControl=false;
         this.clearAt=null;
+        this.doorsAt=null;
+        this.ccNumbers='';
         this.bcHeld=null;
         this.bcAt=null;
         const put = (source, key, value) => {
@@ -70,14 +72,21 @@ class Live {
         }, 1000);
         watch(TANK, {
             statusMenuCCMessage: v => {
-                this.clearAt=null;
+                this.clearAt=this.doorsAt=null;
                 if(!v)return;
                 const ids=[v.numberCheckControlMessage1,v.numberCheckControlMessage2,v.numberCheckControlMessage3];
-                if(!ids.some(n=>Number.isInteger(n)&&n>=0&&n<65535))return;
-                this.checkControl=ids.some(n=>Number.isInteger(n)&&n>0&&n<65534);
+                const active=ids.filter(n=>Number.isInteger(n)&&n>0&&n<65534);
+                const complete=ids.every(n=>Number.isInteger(n)&&n>=0&&n<65535);
+                // A partial update cannot clear a previous warning or prove
+                // that the only active messages concern doors.
+                if(!complete&&!active.length)return;
+                this.checkControl=active.length>0;
+                this.ccNumbers=active.join('/');
                 if(this.checkControl)this.bcHeld=null;
-                // Only a complete, explicitly empty list permits extra hints.
-                if(ids.every(n=>n===0||n===65534))this.clearAt=Date.now();
+                if(!complete)return;
+                if(!active.length)this.clearAt=Date.now();
+                // BMW SIB 61 17 21: CC IDs 14, 15, 16 and 17 are door warnings.
+                else if(active.every(n=>n>=14&&n<=17))this.doorsAt=Date.now();
             },
             statusRangeTankStatus: v => {
                 put(TANK, 'fuel', scale(v && v.fluidLevelFuelTank, 255, 1, 0));
@@ -121,10 +130,21 @@ class Live {
             .catch(e=>this.ctx.log.warn('Optional door signal unavailable '+e));
     }
 
-    noticesAllowed(now){
+    freshList(at,now){
         const sub=this.subs[TANK];
-        return !this.checkControl && this.clearAt!==null && now>=this.clearAt &&
-            now-this.clearAt<=15000 && !!sub && sub.available && !sub.error;
+        return at!==null && now>=at && now-at<=15000 && !!sub && sub.available && !sub.error;
+    }
+
+    doorNotice(now){
+        return this.checkControl && this.freshList(this.doorsAt,now) && this._raw('speed')===0;
+    }
+
+    needsStock(now){
+        return this.checkControl && !this.doorNotice(now);
+    }
+
+    noticesAllowed(now){
+        return !this.checkControl && this.freshList(this.clearAt,now);
     }
 
     // Never poll the stalk. Repeated "down" notifications and long holds

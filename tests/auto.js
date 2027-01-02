@@ -115,6 +115,20 @@ async function run(){
             const blank=head();
             const door=v=>hu.feed('de.bmw.body.DoorsWindowsRoofMirrors','CentralLockingSystemAndPanelStatus2',
                 {statusDoorSwitchDRD:v});
+            // The message itself is enough without an optional door provider.
+            message(15,65534);speed(0);rpm(850);
+            await until(()=>!head().equals(blank));
+            assert(refs.every(shown),'door took down ID8');
+            message(14,17);await delay(60);assert(refs.every(shown));
+            message(15,77);
+            await until(()=>refs.every(ref=>!shown(ref)));
+            assert(/15\/77/.test(status));
+            message(15,0);speed(0);rpm(850);
+            await until(()=>active.test(status));
+            assert(!head().equals(blank));
+            speed(5);await until(()=>refs.every(ref=>!shown(ref)));
+            message(0,0);speed(0);rpm(850);await until(()=>active.test(status));
+            assert(head().equals(blank));
             door(1);speed(0);rpm(850);
             await until(()=>!head().equals(blank));
             message(77,0);
@@ -124,6 +138,19 @@ async function run(){
             assert(head().equals(blank),'stale door after OEM handoff');
             assert(refs.every(shown));
             console.log(layout+' door, OEM priority, clean return passed.');
+        }
+        if(layout==='track'){
+            const beforeDoor=Buffer.from(image);
+            message(15,0);speed(0);rpm(850);
+            await until(()=>!beforeDoor.equals(image));
+            assert(refs.every(shown),'ID7 switched to stock for a door');
+            assert(beforeDoor.slice(0,624*7680).equals(image.slice(0,624*7680)),'ID7 must not get ID8 banners');
+            for(let y=624;y<720;y++)for(let x=742;x<1168;x++){
+                assert.strictEqual(image[4*(1920*y+x)+3],0,'BMW door area must be transparent');
+            }
+            message(0,0);
+            await until(()=>image.equals(beforeDoor));
+            console.log('ID7 OEM door aperture and exact restoration passed.');
         }
         const before=Buffer.from(image);
         stalk(255);stalk(64);stalk(64);stalk(255);

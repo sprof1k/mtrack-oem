@@ -18,6 +18,23 @@ const temp=n=>fields.ExteriorTemperature({temperatureExterior:2*(n+40)});
 setImmediate(()=>{
     try{
         const n=new Notices('uk'),pick=()=>n.select(signals,at);
+        const speed=v=>fields.statusCarSpeed2({speedVehicleCentreOfGravity:v*64});
+        for(const id of [14,15,16,17]){
+            list(65534,id,0);
+            speed(1);assert(signals.needsStock(at));
+            speed(0);assert(!signals.needsStock(at));
+            assert.strictEqual(pick(),'door');
+            assert(signals.needsStock(at+15001));
+        }
+        list(14,15,16);assert(!signals.needsStock(at));
+        list(15,65534,18);assert(signals.needsStock(at));
+        list(15,65535,0);assert(signals.needsStock(at));
+        list(0,0,65535);assert(signals.needsStock(at));
+        list(14,0,0);
+        subs['de.bmw.infotainment.KombiIF'].available=false;
+        assert(signals.needsStock(at));
+        subs['de.bmw.infotainment.KombiIF'].available=true;
+        list(0,0,0);n.reset();signals.clearAt=null;
         range(40);temp(2);door('PSDR_OFFEN');
         assert.strictEqual(pick(),'');
         list(0,65534,65535);assert.strictEqual(pick(),'');

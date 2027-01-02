@@ -125,6 +125,9 @@ function session(ctx,startup){
                 if(s===current)confirm(s);
             }
         }
+        function hiddenStatus(){
+            return signals.checkControl?'BMW - Check Control '+signals.ccNumbers:'BMW - waiting for SPORT / SPORT+';
+        }
         function visible(s,wanted) {
             s.visible=wanted;
             if(!wanted && s.track.notices)s.track.notices.reset();
@@ -144,7 +147,7 @@ function session(ctx,startup){
             s.c.set(s.ref,{visible:wanted});
             if(s.tach)s.c.set(s.tach.ref,{visible:wanted});
             s.bcPending=false;s.bcUntil=0;
-            if(!wanted)status(signals.checkControl?'BMW - Check Control':'BMW - waiting for SPORT / SPORT+');
+            if(!wanted)status(hiddenStatus());
             else status('Switching to '+s.name);
         }
         function paint(s) {
@@ -152,13 +155,18 @@ function session(ctx,startup){
             try {
                 if(!healthy(s)||!s.ref)return;
                 const now=Date.now();
-                // Yield both layers. BMW owns warning priority, icons and text.
-                const wanted=!signals.checkControl && (!s.follow||sport(signals._raw('driveMode')));
+                // For confirmed doors at rest, ID7 exposes the OEM message
+                // area and ID8 adds its own banner. BMW slot locks still win.
+                const wanted=!signals.needsStock(now) && (!s.follow||sport(signals._raw('driveMode')));
                 if(wanted!==s.visible){
                     if(!wanted || (!s.c.blocked && signals.freshForSwitch(s.follow)))visible(s,wanted);
                     return;
                 }
-                if(!s.visible)return;
+                if(!s.visible){
+                    const note=hiddenStatus();
+                    if(last!==note)status(note);
+                    return;
+                }
                 if(s.bcUntil && now>=s.bcUntil && s.shown){s.bcUntil=0;activeStatus(s);}
                 if(s.shown && signals.bcUnavailable && !s.bcReported){
                     s.bcReported=true;status('BC - signal unavailable');s.bcUntil=now+3000;
@@ -264,7 +272,7 @@ function session(ctx,startup){
                 c.on('ready',()=>{
                     if(s!==current||s.ref||!healthy(s))return;
                     try {
-                        s.visible=!signals.checkControl && (!follow || (sport(signals._raw('driveMode'))&&signals.freshForSwitch()));
+                        s.visible=!signals.needsStock(Date.now()) && (!follow || (sport(signals._raw('driveMode'))&&signals.freshForSwitch()));
                         const opts={target:'panel',klass:'content',z:1,x:0,y:0,w:width,h:height,
                             iw:width,ih:height,visible:s.visible};
                         if(follow && c.preload)opts.preload=true;
@@ -276,7 +284,7 @@ function session(ctx,startup){
                         }
                         s.track.draw(signals,s,Date.now(),false);
                         if(s.track.first)return stop('Off - frame rejected');
-                        if(!s.visible)status(signals.checkControl?'BMW - Check Control':'BMW - waiting for SPORT / SPORT+');
+                        if(!s.visible)status(hiddenStatus());
                     } catch(e){ctx.log.error(String(e));stop('Off - image creation failed');}
                 });
                 c.on('target',(name,state,holder,reason)=>{

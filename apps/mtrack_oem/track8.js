@@ -59,7 +59,6 @@ class Track8 extends Track{
         super(page);
         this.page=page;
         this.car=car;
-        this.km=0;
         if(page==='trip')this.placeCar();
     }
     placeCar(){
@@ -150,17 +149,10 @@ class Track8 extends Track{
         const due=snap||now<this.dataAt||now-this.dataAt>=200;
         if(due)this.dataAt=now;
         if(this.page==='trip'){
-            // Integrate valid, visible intervals only. Never infer distance
-            // while another theme is shown or use demo odometer values.
-            const dt=now-this.lastTime;
-            if(!snap&&valid(speed)&&valid(this.lastSpeed)&&dt>0&&dt<=500)
-                this.km+=(this.lastSpeed+speed)*dt/7200000;
-            this.lastTime=now;this.lastSpeed=speed;
             const range=raw('rangeKm');
             label('tank',valid(fuel)?Math.round(fuel*100)+'%':'--',131,288,105);
             bar('tank',fuel,246,297,291,[108]);
-            label('range',(this.uk?'ЗАПАС ':'RANGE ')+(valid(range)?Math.round(range):'--')+(this.uk?' км':' km'),188,550,231);
-            label('trip',(this.uk?'ШЛЯХ ':'TRIP ')+this.km.toFixed(1)+(this.uk?' км':' km'),420,550,239);
+            label('range',(this.uk?'ЗАПАС ХОДУ ':'RANGE ')+(valid(range)?Math.round(range):'--')+(this.uk?' км':' km'),248,550,275);
         }else if(this.page==='engine'){
             const boost=raw('boost'),coolant=raw('coolant');
             if(due||!valid(boost))bar('boost',valid(boost)?boost/2:null,257,326,291,[79,220]);

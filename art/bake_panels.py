@@ -83,7 +83,7 @@ for name in ('trip','engine','setup','track'):
     original=rgba(pages[name])
     root=ET.parse(art/'track8'/(name+'.svg')).getroot()
     for el in root.iter():
-        text={'Since activation':'Від запуску панелі','TRACK':'ТРЕК','km/h':'км/год','bar':'бар'}.get(el.text)
+        text={'Fuel level':'Рівень пального','TRACK':'ТРЕК','km/h':'км/год','bar':'бар'}.get(el.text)
         if not text:continue
         prev=el.text
         el.text=''

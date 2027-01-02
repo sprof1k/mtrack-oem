@@ -47,7 +47,6 @@ function next(t,hud){
         }
         if(next==='trip')t.placeCar();
         t.page=next;
-        t.lastTime=null;
         for(const key of Object.keys(t.prev))if(/^(infoLabel|coolant|boost|tank)/.test(key))delete t.prev[key];
     }else if(t.info){
         t.alt=!t.alt;
