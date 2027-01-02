@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as tmp:
         node.set('display','inline')
         orig=m['render'](m['svg']())
         x,y,x2,y2=ImageChops.difference(orig.convert('RGB'),blank.convert('RGB')).getbbox()
-        label(blank,((x+x2)//2,(y+y2)//2),txt,25 if txt=='км/год' else 29,color='#c9c8d3' if key=='km/h' else '#fafaff')
+        label(blank,((x+x2)//2,(y+y2)//2),txt,25 if txt=='км/год' else 29,color='#b3b2b1' if key=='km/h' else '#e6e5e2')
         changed('unit'+key,orig,blank)
 
     for node in m['get']('page-power').iter():

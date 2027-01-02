@@ -28,9 +28,9 @@ for(const rpm of [0,750,1200,2800,4100,4700,5400,5800,6300,6650,6700,7000,8000,7
  // At low RPM the centred M occupies just 85 px. On the way back
  // down, neither the shift lights nor the old model number may remain.
  if(rpm===750 || rpm===4300){
-  const y=140;
+  const y=80;
   const bright=[];
-  for(let x=727;x<1192;x++){
+  for(let x=750;x<1170;x++){
    const p=(y*W+x)*4;
    if(Math.max(frame[p],frame[p+1],frame[p+2])>100)bright.push(x);
   }
@@ -38,13 +38,16 @@ for(const rpm of [0,750,1200,2800,4100,4700,5400,5800,6300,6650,6700,7000,8000,7
  }
  if(rpm===750){
   // Mirrored dots under the tick marks, fading above the red band.
-  for(const [x,y] of [[606,546],[1325,544]]){
+  for(const [x,y] of [[606,549],[1325,547]]){
    const red=(dx,dy)=>frame[4*((y+dy)*W+x+dx)];
    for(const dy of [0,-9,-18]){
     assert(red(0,dy)>red(2,dy)+38 && red(0,dy)>red(-2,dy)+38);
     assert(red(0,dy)>red(0,dy-9));
    }
-   assert(red(0,9)>235 && Math.abs(red(0,9)-red(2,9))<3);
+   assert(Math.abs(red(0,9)-229)<=4 && Math.abs(red(0,9)-red(2,9))<3);
+   assert.strictEqual(track.edge,10);
+   for(let dy=5;dy<15;dy++)assert.strictEqual(red(0,dy),red(0,9));
+   assert(red(0,4)<200 && red(0,15)<175);
   }
  }
  // Inner fuel rim at the 3/4 tick must disappear as the tank drains.
@@ -93,7 +96,11 @@ for(const stage of ['P','N','R','D','S','M']){
   track.draw(hud,{ref:1,c:client},500,false);
   const span=brightSpan(790,245,1130,360,220);
   assert(Math.abs(span[0]+span[1]-1919)<=3,'off centre '+gear+stage);
-  if(gear!==stage)assert(brightSpan(span[1]+6,275,1130,360)[0]>span[1]+6);
+  if(gear!==stage){
+   const mode=brightSpan(790,275,span[0]-1,360);
+   assert(mode[1]<=span[0]-10 && mode[0]>790,'mode clearance '+stage+gear);
+   assert(brightSpan(790,245,1130,360)[1]===span[1],'stale mode beside digit');
+  }
  }
 }
 console.log('Centred gear, speed and unit clearance passed.');
@@ -106,8 +113,8 @@ for(const [x,y,dx,dy] of [[363,111,0,1],[142,271,1,0],[279,536,0,-1],
   return (frame[p]+frame[p+1]+frame[p+2])/3;
  };
  const delta=Math.max(light(-1),light(0),light(1),light(2))-light(6);
- assert(light(6)>=22 && light(6)<=36,'side fill '+x+','+y);
- assert(delta>=34&&delta<=46,'side outline contrast '+x+','+y+' = '+delta);
+ assert(light(6)>=16 && light(6)<=27,'side fill '+x+','+y);
+ assert(delta>=29&&delta<=38,'side outline contrast '+x+','+y+' = '+delta);
 }
 // The transparent area remains at native coordinates through every update.
 function checkArea(name,x0,y0,x1,y1,opacity){

@@ -23,11 +23,11 @@ void main() {
     vec3 col;
     if (dy >= 0.0) {
         float t = clamp(dy/max(1.0,endY-head),0.0,1.0);
-        vec3 mid = vec3(163.0,161.0,174.0);
-        col = t < 0.34 ? mix(vec3(177.0,176.0,187.0), mid, t/0.34)
-                       : mix(mid,vec3(70.0,69.0,82.0),(t-0.34)/0.66);
+        vec3 mid = vec3(139.0,139.0,140.0);
+        col = t < 0.34 ? mix(vec3(166.0,166.0,165.0), mid, t/0.34)
+                       : mix(mid,vec3(58.0,58.0,59.0),(t-0.34)/0.66);
     } else if (dy >= -u_geometry.z) {
-        col = vec3(248.0,13.0,30.0);
+        col = vec3(229.0,9.0,23.0);
     } else {
         // As in mtrack.blade: light falls off toward the inside of the
         // blade. The 9 px dot grid follows the tip under the printed ticks.

@@ -8,7 +8,7 @@ const W = 1920, ART_H = 660, H = 720;
 const Z = 1.15, DX = -167, DY = -54, K = W / 2250 * Z;
 const size = n => Math.round(n*Z);
 const X = n => size(n)+DX, row = n => size(n)+DY;
-const GLOW = size(89), EDGE = size(11), RAIL = size(171);
+const GLOW = size(89), EDGE = size(9), RAIL = size(171);
 // G12 LCI, native 1920 x 720 panel. The stock dial ends sit below the
 // artwork. Only extend black over those ends.
 // Coordinates are exclusive at the right and bottom. Zero alpha keeps
@@ -125,8 +125,8 @@ function blade(dst,art,rows,top,bottom){
         let color,amount=1;
         if(dy>=0){
             const t=clamp(dy/Math.max(1,bottom-top));
-            color=t<.34?rgb([177,176,187],[163,161,174],t/.34):rgb([163,161,174],[70,69,82],(t-.34)/.66);
-        }else if(dy>=-EDGE) color=[248,13,30];
+            color=t<.34?rgb([166,166,165],[139,139,140],t/.34):rgb([139,139,140],[58,58,59],(t-.34)/.66);
+        }else if(dy>=-EDGE) color=[229,9,23];
         else {color=[247,2,24];amount=Math.pow((dy+GLOW)/(GLOW-EDGE),1.45);}
         const glow=dy < -EDGE;
         const edge=glow?outerEdge(r.y-art.mask[4]):0;
@@ -161,7 +161,7 @@ function rail(dst,x,y,level,temperature){
                 if(i<n){
                     const v=Math.min(250,86+Math.round(184*i/n));
                     ink(dst,left+i,y+row,[v,v,Math.min(255,v+10)]);
-                }else if(row<size(5))ink(dst,left+i,y+row,temperature&&i>size(132)?[255,35,28]:[187,185,198]);
+                }else if(row<size(5))ink(dst,left+i,y+row,temperature&&i>size(132)?[255,35,28]:[168,167,165]);
             }
         }
         if(finite(level)&&row<size(5))for(let i=-size(5);i<0;i++)ink(dst,left+n+i,y+row,[255,48,34]);
@@ -405,7 +405,7 @@ class Track {
                 const digit=a['gear'+gear],mode=a['mode'+stage],gap=size(10);
                 const left=Math.round((W-digit[0])/2);
                 stamp(f,digit,left,row(270));
-                stamp(f,mode,left+digit[0]+gap,row(298));
+                stamp(f,mode,left-mode[0]-gap,row(298));
             }else text(f,a,'gear',gear==='-'&&stage!=='-'?stage:gear,W/2,row(270));
         });
         const pos=finite(rpm)&&rpm>=35?tip(rpm):null;

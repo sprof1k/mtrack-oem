@@ -11,7 +11,7 @@ def enc(im):
  return [*im.size,base64.b64encode(zlib.compress(im.tobytes(),9)).decode()]
 def render(text):
  return Image.open(io.BytesIO(resvg_py.svg_to_bytes(svg_string=text))).convert('RGBA')
-def glyph(d,w,h,fill='#fffaff',vw=None,vh=None):
+def glyph(d,w,h,fill='#f3f2ee',vw=None,vh=None):
  return enc(render(f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {vw or w} {vh or h}"><path d="{d}" fill="{fill}" fill-rule="evenodd"/></svg>'))
 out={}
 r=ET.parse(here/'face.svg').getroot()
@@ -61,12 +61,12 @@ for k in ['left','right']:
  hide('rpm-head-'+k,'rpm-fill-'+k)
 # Retain some daylight lift over the M8 reference without washing out the rim.
 for index in (13,19):
- for stop,colour in zip(get(f'paint{index}_linear_20_1744'),('#14151c','#1f2028','#13141b','#07070c')):
+ for stop,colour in zip(get(f'paint{index}_linear_20_1744'),('#101012','#19191b','#121214','#060608')):
   stop.set('stop-color',colour)
 # Match the reference's local rim contrast against the lighter side panels.
 # Retain the original 1.65 unit stroke, offsets and transparent inboard end.
 for index in (14,20):
- for stop,colour in zip(get(f'paint{index}_linear_20_1744'),('#383943','#4b4a54','#30313c','#30313c')):
+ for stop,colour in zip(get(f'paint{index}_linear_20_1744'),('#2e2d30','#3e3d40','#2e2d2f','#242426')):
   stop.set('stop-color',colour)
 # Keep BMW M's vector silhouettes. The silver reflection is baked only once.
 ns='{http://www.w3.org/2000/svg}'
@@ -74,11 +74,11 @@ defs=ET.SubElement(r,ns+'defs')
 for i,path in enumerate(get('m-logo')):
  grad=ET.SubElement(defs,ns+'linearGradient',id='metal'+str(i),x1='0%',x2='3%',y1='0%',y2='100%')
  shades=[
-  ['#b5b9c4','#f6faff','#ffffff','#f6f9ff','#a8adb9','#dfe3eb','#fafcff'],
+  ['#595959','#aaa9a6','#fffef5','#faf9f5','#939393','#b6b4af','#e6e3dc'],
   ['#1979b3','#43baff','#77d7ff','#50b8fc','#0066b1','#0886d6','#61c0ff'],
   ['#172666','#365ab0','#7293ec','#3954b3','#172466','#233c98','#4a6aca'],
   ['#9e0e19','#ff4231','#ff7b67','#ff3b2a','#ba1018','#ea2318','#ff5947']][i]
- for y,shade in zip((0,.14,.32,.46,.6,.89,1),shades):
+ for y,shade in zip((0,.17,.36,.46,.59,.92,1),shades):
   ET.SubElement(grad,ns+'stop',{'offset':str(y),'stop-color':shade})
  path.set('fill',f'url(#metal{i})')
 base=render(svg())
@@ -152,7 +152,7 @@ for stage in range(8):
    get(f'pair-{i}').attrib.update(fill='#ff1421' if stage==7 else '#ffb411' if i<stage else '#0d0c11',stroke='#df0b19' if stage==7 else '#ed9410' if i<stage else '#73101e' if i==6 else '#413a46')
   get('shift-center').attrib.update(fill='#ff1421' if stage==7 else '#09060a',stroke='#ff2430' if stage==7 else '#771021')
  node.attrib.update(display='inline',visibility='visible')
- out['shift'+str(stage)]=sprite(render(svg()),(778,135,1182,203))
+ out['shift'+str(stage)]=sprite(render(svg()),(778,76,1182,203))
  node.set('display','none')
 # Scale the exact paths from our working SVG demo, not system fonts.
 paths=json.loads((here/'digits.json').read_text())
@@ -165,13 +165,13 @@ paths.update({'-':{'bbox':[0,0,550,700],'d':'M20 285H530V410H20Z'},
  'M':{'bbox':[0,0,1020,700],'d':'M0 0H228L510 400L792 0H1020V700H815V275L570 650H450L205 275V700H0Z'}})
 for k,g in paths.items():
  _,_,w,h=g['bbox']
- for key,sz,col in [('gear',81,'#fffbff'),('speed',53,'#fffbff'),('mode',51,'#bbbabe')]:
+ for key,sz,col in [('gear',81,'#f8f7f4'),('speed',53,'#f8f7f4'),('mode',51,'#9d9c9e')]:
   sz=round(sz*zoom)
   out[key+k]=glyph(g['d'],round(sz*w/h),sz,col,w,h)
 # Fixed-baseline glyphs for the lower strip. The car needs no font library.
 from PIL import ImageFont
 for name,points,chars,colour in [
- ('stripNum',49,'0123456789.:+-','#fffbff'),
+ ('stripNum',49,'0123456789.:+-','#f8f7f4'),
  ('stripUnit',33,'km°C','#cfccd5'),
  ('stripMode',32,'ABCDEFGHIJKLMNOPQRSTUVWXYZ+ ','#f5f3fc')]:
  font=ImageFont.truetype(str(here/'BarlowSemiCondensed-SemiBold.ttf'),points)
