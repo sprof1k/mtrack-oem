@@ -27,6 +27,10 @@ for(let i=1;i<tips.length;i++){
 }
 assert(tips.length>=110&&tips.length<=126);
 assert(speeds>=9&&speeds<=10);
+for(const v of tips){
+ assert.strictEqual(v[0],v[1],'left and right needle heights');
+ assert.strictEqual(v[2],v[3],'left and right zero positions');
+}
 console.log('2 seconds, 40 input changes, '+(tips.length-1)+' GPU moves, '+speeds+' speed changes, '+bytes+' image bytes.');
 const n=tips.length;
 draw(2016);draw(2032);draw(2048);draw(2064);

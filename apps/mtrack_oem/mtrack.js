@@ -39,7 +39,7 @@ function panelFace(face,info) {
 }
 const Y = y => (y - 458.4375) * K + DY;
 const rpmY = y => Math.round(Y(571+(y-571)*1.10));
-const bottoms = [rpmY(1084.5),rpmY(1082.35)];
+const bottoms = [rpmY(1084.5),rpmY(1084.5)];
 const finite = Number.isFinite;
 const clamp = n => Math.min(1, Math.max(0, n));
 const levels = [1084.5,1026.5,964,895,824.5,759,698.5,642.5,594.5];
@@ -409,7 +409,8 @@ class Track {
             }else text(f,a,'gear',gear==='-'&&stage!=='-'?stage:gear,W/2,row(270));
         });
         const pos=finite(rpm)&&rpm>=35?tip(rpm):null;
-        const tips=pos===null?[null,null]:[rpmY(pos),rpmY(pos*.984+15.2)];
+        const head=pos===null?null:rpmY(pos);
+        const tips=[head,head];
         if(x.tach) x.tach.set(tips,bottoms,now,snap||changedGear||reds||sp.now||rpm>=sp.rpm);
         else for(let i=0;i<2;i++){
             const y=tips[i],bottom=bottoms[i];

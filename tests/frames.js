@@ -21,10 +21,24 @@ assert.strictEqual(tip(8000),594.5);assert.strictEqual(tip(0),1084.5);
 const v={};
 const hud={_raw:k=>v[k],_token:k=>k==='stage'?v.stage:v.gear,_shift:()=>({rpm:6700,now:false}),setting:()=>7000};
 const original=Buffer.from(track.art.face[2]);
+// Both needles follow the same tick centres. Sample each mirrored bevel,
+// including end caps which must remain visible under the moving fill.
+const redAt=(x,y)=>frame[(y*W+x)*4];
+const bevels=[[649,82,664],[601,134,612],[560,194,579],[521,259,533],
+              [510,330,535],[521,406,533],[546,481,565],[570,548,580],[596,610,611]];
+
 for(const rpm of [0,750,1200,2800,4100,4700,5400,5800,6300,6650,6700,7000,8000,7900,4300,1800,20,null,0]){
  Object.assign(v,{rpm,speed:rpm===null?null:Math.round(rpm/24),gear:rpm>1000?'4':'P',stage:rpm>1000?'D':'P',
   torque:rpm===null?null:rpm/10,coolant:rpm===null?null:70+rpm/130,boost:rpm===null?null:rpm/2500,oil:rpm===null?null:50+rpm/80,fuel:rpm===null?null:rpm/8000});
  track.draw(hud,{ref:1,c:client},500,false);
+ for(const mirror of [x=>x,x=>W-1-x]){
+  for(const [base,y,end] of bevels){
+   assert(redAt(mirror(end),y)>redAt(mirror(base),y)+38,'tick inset '+base+','+y);
+  }
+  assert(redAt(mirror(632),611)>145,'closed bottom edge');
+  assert(redAt(mirror(522),300)>145,'inner rail');
+  assert(redAt(mirror(628),118)>140,'red sector');
+ }
  // At low RPM the centred M occupies just 85 px. On the way back
  // down, neither the shift lights nor the old model number may remain.
  if(rpm===750 || rpm===4300){
@@ -38,7 +52,7 @@ for(const rpm of [0,750,1200,2800,4100,4700,5400,5800,6300,6650,6700,7000,8000,7
  }
  if(rpm===750){
   // Mirrored dots under the tick marks, fading above the red band.
-  for(const [x,y] of [[606,549],[1325,547]]){
+  for(const [x,y] of [[600,549],[1319,549]]){
    const red=(dx,dy)=>frame[4*((y+dy)*W+x+dx)];
    for(const dy of [0,-9,-18]){
     assert(red(0,dy)>red(2,dy)+38 && red(0,dy)>red(-2,dy)+38);
